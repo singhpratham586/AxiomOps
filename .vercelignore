@@ -1,0 +1,12 @@
+data/
+.env*
+*.sqlite*
+*.log
+node_modules/
+dist/
+docs/
+tests/
+.github/
+*.cmd
+server/*.test.mjs
+server/views.check.mjs

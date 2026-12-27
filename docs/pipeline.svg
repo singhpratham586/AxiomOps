@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="564" viewBox="0 0 1140 564"
+     role="img" aria-labelledby="title desc">
+  <title id="title">AxiomOps · How a paid order gets moving again</title>
+  <desc id="desc">Simulated incident INC-1042. Shopify assigns three units to East. Stripe has captured payment. SAP lists twelve units, but Snowflake shows zero at East and twenty-eight at West. FedEx has no dispatch. AxiomOps identifies an inventory mismatch. An operations manager approves a change within policy. The engine assigns the order to West once, reads the updated record and logs the result. Missing or conflicting evidence blocks execution.</desc>
+  <defs>
+    <style>
+      text { fill:#f3f5f4; font-family:"Geist",Inter,"Segoe UI",Arial,sans-serif }
+      .headline { font-size:28px; font-weight:600; letter-spacing:-.8px }
+      .name { font-size:19px; font-weight:600; letter-spacing:-.32px }
+      .detail { font-size:16.5px; fill:#b8bcc0 }
+      .label { font-family:"Geist Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:14px; letter-spacing:1.35px; font-weight:500; fill:#b3b9be }
+      .lime { fill:#c6fa73 }
+      .muted { fill:#72797f }
+      .wire, .data, .jump { stroke-linecap:round; stroke-linejoin:round; fill:none }
+      .wire { stroke:#414946; stroke-width:1.6 }
+      .data { stroke:#c6fa73; stroke-width:2.5; stroke-dasharray:8 110; stroke-dashoffset:-48 }
+      .jump { stroke:#c6fa73; stroke-width:2.5; stroke-dasharray:16 112; stroke-dashoffset:-38 }
+      .icon { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+      .decision { color:#c6fa73 }
+      .system { color:#ced3d6 }
+      .socket { fill:#14181a; stroke:#45494d; stroke-width:1.2 }
+      .gate { fill:#141a13; stroke:#6e8749; stroke-width:1.2 }
+      .marker { fill:#c6fa73; stroke:#1e2717; stroke-width:4 }
+      .ring { transform-box:fill-box; transform-origin:center }
+      @keyframes route {
+        0%, 1% {stroke-dashoffset:9}
+        18%, 100% {stroke-dashoffset:-101}
+      }
+      @keyframes step {
+        0%, 1% {stroke-dashoffset:17}
+        10%, 100% {stroke-dashoffset:-101}
+      }
+      @keyframes highlight {
+        0%,16%,43%,100% {opacity:0}
+        23%,31% {opacity:1}
+      }
+      @keyframes confirm {
+        0%,12%,100% {opacity:0}
+        3%,6% {opacity:1}
+      }
+      @keyframes turn { to { transform:rotate(360deg) } }
+      @keyframes pulse { 0%,100% { opacity:.36 } 50% { opacity:.96 } }
+      @media (prefers-reduced-motion:no-preference) {
+        .data { animation:route 8s infinite both }
+        .jump { animation:step 8s infinite both }
+        .hot { animation:highlight 8s infinite both }
+        .flare { animation:confirm 8s infinite both }
+        .ring { animation:turn 36s linear infinite }
+        .reverse { animation:turn 22s linear reverse infinite }
+        .halo { animation:pulse 4s ease-in-out infinite }
+      }
+    </style>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".9" fill="#d0d7df" opacity=".16"/>
+    </pattern>
+    <radialGradient id="atmosphere">
+      <stop stop-color="#202529"/>
+      <stop offset="1" stop-color="#0a0c0e"/>
+    </radialGradient>
+    <radialGradient id="light">
+      <stop stop-color="#baf873" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#baf873" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#40454a"/>
+      <stop offset=".42" stop-color="#1a1d21"/>
+      <stop offset="1" stop-color="#090b0d"/>
+    </linearGradient>
+    <path id="brand" d="M.5 32 17 1h7.4L8 32zM11.2 32 26 4.4 39 32h-8.1l-5.2-12.2L19.3 32z"/>
+    <rect id="source" x="-21" y="-21" width="42" height="42" rx="11" class="socket"/>
+    <circle id="pin" r="4.7" class="marker"/>
+    <circle id="checkpoint" r="21" class="gate"/>
+    <circle id="accent" r="25" stroke="#c6fa73" stroke-width="1.8" fill="none"/>
+  </defs>
+
+  <rect x=".75" y=".75" width="1138.5" height="562.5" rx="22" fill="#0a0c0e" stroke="#282d31" stroke-width="1.5"/>
+  <ellipse cx="544" cy="280" rx="286" ry="200" fill="url(#atmosphere)"/>
+  <path fill="url(#grid)" opacity=".58" d="M334 102H737V480H334z"/>
+  <path stroke="#292e33" d="M1 91H1139M1 492H1139"/>
+  <use href="#brand" x="38" y="28" fill="#f6f7f7"/>
+  <text class="headline" x="95" y="55">Paid order, no dispatch<tspan class="lime">.</tspan></text>
+  <text class="label" x="1100" y="51" text-anchor="end">NORTHSTAR RETAIL <tspan class="muted"> / </tspan><tspan class="lime"> INC-1042</tspan></text>
+
+  <g class="label">
+    <text class="label" x="40" y="133"><tspan class="lime">01</tspan>  READ FIVE SYSTEMS</text>
+    <text class="label" x="546" y="133" text-anchor="middle"><tspan class="lime">02</tspan>  CORRELATE</text>
+    <text class="label" x="764" y="133"><tspan class="lime">03</tspan>  APPROVE AND VERIFY</text>
+  </g>
+
+  <!-- Each branch carries one read in the same order as the fixture. -->
+  <g class="wire">
+    <path d="M310 186H345C413 186 386 218 459 244"/>
+    <path d="M310 250H358C403 250 405 263 451 265"/>
+    <path d="M310 314H343C395 314 400 287 451 287"/>
+    <path d="M310 378H343C408 378 394 322 458 311"/>
+    <path d="M310 442H342C409 442 417 351 473 336"/>
+    <path d="M642 275H680Q699 275 699 256V206Q699 187 718 187H764"/>
+    <path d="M785 208V251M785 293V336M785 378V421"/>
+  </g>
+  <g>
+    <path class="data" pathLength="100" d="M310 186H345C413 186 386 218 459 244"/>
+    <path class="data" pathLength="100" style="animation-delay:.27s" d="M310 250H358C403 250 405 263 451 265"/>
+    <path class="data" pathLength="100" style="animation-delay:.54s" d="M310 314H343C395 314 400 287 451 287"/>
+    <path class="data" pathLength="100" style="animation-delay:.81s" d="M310 378H343C408 378 394 322 458 311"/>
+    <path class="data" pathLength="100" style="animation-delay:1.08s" d="M310 442H342C409 442 417 351 473 336"/>
+    <path class="data" pathLength="100" style="animation-delay:2.45s" d="M642 275H680Q699 275 699 256V206Q699 187 718 187H764"/>
+    <path class="jump" pathLength="100" style="animation-delay:3.94s" d="M785 208V251"/>
+    <path class="jump" pathLength="100" style="animation-delay:4.93s" d="M785 293V336"/>
+    <path class="jump" pathLength="100" style="animation-delay:5.92s" d="M785 378V421"/>
+  </g>
+  <g class="system">
+    <g transform="translate(61 186)">
+      <use href="#source"/>
+      <path class="icon" d="M-10-6 0-11 10-6V6L0 11-10 6ZM-10-6 0-1 10-6M0-1V11M-5-8.5 5-3.5"/>
+      <text class="name" x="38" y="-3">Shopify</text>
+      <text class="detail" x="38" y="18">3 units from East</text>
+      <use href="#pin" x="249"/>
+    </g>
+    <g transform="translate(61 250)">
+      <use href="#source"/>
+      <g class="icon"><rect x="-11" y="-8" width="22" height="16" rx="3"/><path d="M-11-3H11M-7 3H-3"/></g>
+      <text class="name" x="38" y="-3">Stripe</text>
+      <text class="detail" x="38" y="18">Payment captured</text>
+      <use href="#pin" x="249"/>
+    </g>
+    <g transform="translate(61 314)">
+      <use href="#source"/>
+      <path class="icon" d="M-10-5 0-10 10-5 0 0ZM-10 0 0 5 10 0M-10 5 0 10 10 5"/>
+      <text class="name" x="38" y="-3">SAP ERP</text>
+      <text class="detail" x="38" y="18">12 units listed</text>
+      <use href="#pin" x="249"/>
+    </g>
+    <g transform="translate(61 378)">
+      <use href="#source"/>
+      <path class="icon" d="M-10 9V-5L0-10 10-5V9H-10ZM-6 9V-2H6V9M-6 2H6M-6 5.5H6"/>
+      <text class="name" x="38" y="-3">Snowflake</text>
+      <text class="detail" x="38" y="18">0 at East · 28 at West</text>
+      <use href="#pin" x="249"/>
+    </g>
+    <g transform="translate(61 442)">
+      <use href="#source"/>
+      <g class="icon"><path d="M-9 5H-12V-8H3V5H-4M3-4H8L12 1V5H10M3 5H5"/><circle cx="-6.5" cy="5.5" r="2.5"/><circle cx="7.5" cy="5.5" r="2.5"/></g>
+      <text class="name" x="38" y="-3">FedEx</text>
+      <text class="detail" x="38" y="18">Dispatch pending</text>
+      <use href="#pin" x="249"/>
+    </g>
+  </g>
+
+  <!-- The engine only recommends a change. A manager must authorize the write. -->
+  <g transform="translate(546 275)">
+    <circle class="halo" r="133" fill="url(#light)"/>
+    <g fill="none">
+      <circle r="96" stroke="#565b5e" stroke-dasharray="1 4.03"/>
+      <circle r="87" stroke="#3d4348"/>
+      <circle r="85" stroke="#e6ecf0" stroke-opacity=".8" stroke-dasharray=".9 4.665" stroke-width="5" class="ring"/>
+      <circle r="76" stroke="#c6fa73" stroke-width="1.5" stroke-dasharray="34 105 4 94.76" class="ring reverse"/>
+      <circle r="77" stroke="#c6fa73" class="hot"/>
+      <circle r="66" stroke="#7e887b" stroke-opacity=".75" stroke-width="1.2"/>
+      <circle r="61" stroke="#d1e1e3" stroke-opacity=".52" stroke-width="5" stroke-dasharray="1 2.992"/>
+      <circle r="54" stroke="#636e70" fill="url(#metal)"/>
+      <circle r="48" stroke="#40464a" fill="#101214"/>
+    </g>
+    <use href="#brand" transform="translate(-24 -20) scale(1.22)" fill="#f4f6f7"/>
+  </g>
+  <g text-anchor="middle">
+    <text class="name" x="546" y="416">Inventory mismatch</text>
+    <text class="detail" x="546" y="443">West can supply all 3 units.</text>
+  </g>
+  <g class="decision">
+    <g transform="translate(785 187)">
+      <use href="#checkpoint"/><use href="#accent" class="flare" style="animation-delay:3.56s"/>
+      <path class="icon" d="M0-11 9-7V-1Q9 7 0 11-9 7-9-1V-7ZM-4 0-1 3 4-3"/>
+      <text class="name" x="39" y="-3">Check policy</text>
+      <text class="detail" x="39" y="20">$4,800 impact · $25,000 limit</text>
+    </g>
+    <g transform="translate(785 272)">
+      <use href="#checkpoint"/><use href="#accent" class="flare" style="animation-delay:4.55s"/>
+      <g class="icon"><circle cx="-3" cy="-5" r="4"/><path d="M-11 9V7Q-11 2-5 2H-1Q4 2 4 7V9M5-1 7 1 12-4"/></g>
+      <text class="name" x="39" y="-3">Request approval</text>
+      <text class="detail" x="39" y="20">A manager approves the move.</text>
+    </g>
+    <g transform="translate(785 357)">
+      <use href="#checkpoint"/><use href="#accent" class="flare" style="animation-delay:5.54s"/>
+      <path class="icon" d="M-10 7H-7Q0 7 0 0T7-7H10M6-11 10-7 6-3"/>
+      <text class="name" x="39" y="-3">Update Shopify</text>
+      <text class="detail" x="39" y="20">Assign the order to West once.</text>
+    </g>
+    <g transform="translate(785 442)">
+      <use href="#checkpoint"/><use href="#accent" class="flare" style="animation-delay:6.53s"/>
+      <path class="icon" d="M-9 0-3 6 9-6"/>
+      <text class="name" x="39" y="-3">Verify and log</text>
+      <text class="detail" x="39" y="20">Confirm West on ORD-8842.</text>
+    </g>
+  </g>
+  <g transform="translate(40 528)">
+    <path class="icon" stroke="#b8bcc0" color="#b8bcc0" d="M2-8V8M9-8V8"/>
+    <text class="detail" x="28" y="6">Conflicting evidence stops the proposal. A failed verification rolls back the change.</text>
+    <text class="label lime" x="1060" y="5" text-anchor="end">SIMULATED RUN</text>
+  </g>
+</svg>

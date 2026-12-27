@@ -1,0 +1,9 @@
+services:
+  axiomops:
+    build: .
+    ports:
+      - "127.0.0.1:4173:4173"
+    volumes:
+      - demo-data:/site/data
+volumes:
+  demo-data:
