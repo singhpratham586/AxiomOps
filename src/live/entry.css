@@ -196,3 +196,16 @@
     min-width: 0;
   }
 }
+.entry .entry-sso {
+  width: 100%;
+  border: 1px solid #414649;
+  border-radius: 10px;
+  margin-top: 16px;
+  padding: 14px 8px;
+  font-weight: 550;
+  color: #e4e9ed;
+}
+.entry .entry-sso:hover {
+  border-color: var(--lime);
+  color: var(--lime);
+}

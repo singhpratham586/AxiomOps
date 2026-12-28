@@ -13,11 +13,34 @@ AxiomOps turns incoming issues, outages and alerts into a shared incident record
 1. [Create an account](https://axiomops.vercel.app/app/dashboard) and save your one-time recovery code in a password manager. Each account starts with a private, empty workspace. Use the workspace switcher to create another team.
 2. Open **Connectors**. Select **GitHub Issues**, enter an authorized repository in `owner/repository` format, connect it, then choose **Sync now**. You can also create a case directly in **Incidents**.
 3. Open an incident. Assign an operator and use **Add evidence** to record an observation. Click any step in the live 2D pipeline to see what has happened.
-4. Choose **Propose manually**, or inspect exactly what **Investigate with AI** would send. Only share non-sensitive information you are authorized to send.
+4. Choose **Generate with Qwen** to create an editable draft on this device. You can also use **Investigate with AI** to search response guides, or **Propose manually** for a plan of your own.
 5. In **Approvals**, compare the proposed explanation with the evidence. Reject it to request another investigation or approve the plan. **Policies** can require another operator to approve.
 6. Perform the approved work in the source system. Select **Verify resolution** and record what you checked and what changed. Find the resulting entries in the audit trail.
 
 An approval authorizes a plan inside AxiomOps. A human performs the fix and attests to the outcome. The connectors do not close GitHub issues, change deployments or write to customer systems.
+
+## Choosing an investigation method
+
+| Action | Where the incident is processed | What you get |
+| --- | --- | --- |
+| **Generate with Qwen** | A WebAssembly worker in this browser | An editable cause hypothesis, a diagnostic step, a proposed remedy and a recovery check. Review the draft against the original evidence before submitting it. |
+| **Investigate with AI** | Supabase Edge Function, after you confirm the fields | A semantic match against a response guide and related resolved cases. The result goes directly to the approval queue. |
+| **Propose manually** | AxiomOps only | Your own hypothesis and plan. Useful on a phone, a metered connection or an inconclusive investigation. |
+
+### Local generation
+
+[The generator](src/live/generate.js) loads [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) through wllama. The first run downloads about **491 MB** from Hugging Face. A pin to a specific revision and a SHA-256 check protect against a changed or incomplete file. Browser storage is best effort. Private browsing or low disk space can require another download. Use a recent desktop browser with memory to spare. Canceling or closing the dialog leaves the incident unchanged.
+
+The model receives the incident title, severity and a bounded excerpt that preserves the first and most recent observations. A local keyword match can include one of the bundled runbooks. A JSON schema constrains the output shape. The model is small and can misread evidence, invent observations or suggest a regression. Check actual logs and independently define a measurable recovery condition and a rollback threshold. No incident text is sent to the model host. Only the reviewed proposal is submitted back to AxiomOps. Model attribution on a browser proposal is supplied by the client. The API enforces permissions, version checks and approval rules regardless of that label.
+
+## Sign-in, linking and recovery
+
+- **Enable MFA** from your profile under **Account security → Set up MFA**. Scan the locally generated QR code with a time-based authenticator, then enter its six-digit code. Keep all eight one-use backup codes in a password manager. The password recovery code is separate. Password reset still requires the second factor.
+- **Lost device** — sign in with a backup code. Disable MFA using another valid code and enroll your replacement device. Replacing backup codes invalidates the entire former set. Keep multiple unused codes available. There is no self-service override after losing every factor.
+- **Existing account** — choose **Account security → Link Google Workspace** and verify your password and any enrolled second factor. Linking ends other sessions. Signing in with a previously unknown Google identity creates a separate private workspace. A matching email never grants access to a team.
+- **Google accounts** — only managed identities pass the default hosted-domain check. Each workspace still controls membership. Sign in again within five minutes before changing MFA on a Google-only account. This is Google Identity Services sign-in with OIDC ID tokens. SAML, SCIM and organization-wide enforcement are outside this release.
+
+[Privacy and data handling](https://axiomops.vercel.app/privacy.html) · [Identity verifier](live/google.mjs) · [Authenticator and backup codes](live/mfa.mjs)
 
 ## What arrives from each source
 
@@ -48,6 +71,9 @@ A first delivery returns `{"received":true,"created":true}`. Replaying the same 
 ```mermaid
 flowchart LR
   UI[React workspace] -->|HttpOnly session| API[Vercel functions]
+  Google[Google Identity Services] -->|Signed ID token via browser| API
+  UI -->|Local draft| Qwen[Qwen in a browser worker]
+  Qwen -->|Editable plan| UI
   Hook[External sender] -->|Bearer| API
   API -->|Read only| Sources[GitHub and public status feeds]
   API -->|TLS and pooled transactions| PG[(Supabase PostgreSQL)]
@@ -63,18 +89,19 @@ flowchart LR
 - **Authorization.** Owners manage members, sources and policy. Operators can investigate, import, sync and review. Viewers can read the workspace. Owners add existing accounts in **Team**. The API checks membership for each workspace, including after a slow external call. A browser cannot switch its own role.
 - **Storage.** The database lives in a private PostgreSQL schema. Only the server connects with a dedicated restricted login. Row-level security allows the server role. Tenant checks are implemented by the API. The runtime role can insert and read audit rows but cannot change or delete them. GitHub tokens use authenticated encryption bound to the workspace and connector. Webhook tokens and session identifiers are stored as digests.
 - **Concurrency.** Source requests and model inference take place outside database transactions. The server locks the workspace, rechecks permissions and compares the submitted incident version before committing a proposal or decision. Stale actions return HTTP 409. The audit entry and state change commit together.
-- **AI.** [The investigation adapter](live/ai.mjs) uses a real neural encoder, [GTE-small on Supabase](https://supabase.com/docs/guides/functions/ai-models). After confirmation it sends the English incident title, description and severity to a server-authenticated Edge Function. Long inputs use the beginning and end. A 384-dimensional vector ranks [20 operator guides](live/guides.mjs) and the latest 150 resolved, AI-indexed cases in this workspace. No paid model fallback is configured.
-- **Interpreting the result.** The top guide supplies a written hypothesis and checklist when cosine similarity reaches 0.84 and beats the next guide by 0.012. Otherwise the system reports an undetermined cause and asks for evidence. Related cases need a similarity of 0.91. These are retrieval heuristics, not calibrated probabilities. The model ranks existing guidance and does not generate new prose or execute actions. Review the concrete observations and any related case before approving.
-- **Limits.** The workspace view refreshes every 45 seconds while visible and after changes. This deployment bounds each workspace at 500 incidents and 30 connectors, and loads the latest 300 audit events. AI requests are limited to 10 per user per hour and 40 per workspace per day, subject to provider availability. Use a manual proposal when the model is unavailable.
+- **Guide retrieval.** [The investigation adapter](live/ai.mjs) uses a real neural encoder, [GTE-small on Supabase](https://supabase.com/docs/guides/functions/ai-models). After confirmation it sends the English incident title, description and severity to a server-authenticated Edge Function. Long inputs use the beginning and end. A 384-dimensional vector ranks [20 operator guides](live/guides.mjs) and the latest 150 resolved, AI-indexed cases in this workspace. No paid model fallback is configured.
+- **Interpreting the result.** The top guide supplies a written hypothesis and checklist when cosine similarity reaches 0.84 and beats the next guide by 0.012. Otherwise the system reports an undetermined cause and asks for evidence. Related cases need a similarity of 0.91. These are retrieval heuristics, not calibrated probabilities. This retrieval path ranks existing guidance. Use Qwen for new prose. Review the concrete observations and any related case before approving.
+- **Limits.** The workspace view refreshes every 45 seconds while visible and after changes. This deployment bounds each workspace at 500 incidents and 30 connectors, and loads the latest 300 audit events. Hosted guide searches are limited to 10 per user per hour and 40 per workspace per day, subject to provider availability. Use a manual proposal when the model is unavailable.
 
 ## Run your own installation
 
 Use Node.js 22.16 or newer, npm and a new PostgreSQL database. Keep development and production separate.
 
-1. As a database administrator create a dedicated login named `axiom_api` with a unique random password and no administrator privileges. Apply [live/schema.sql](live/schema.sql) once as the database owner. The runtime login must not own the schema.
+1. As a database administrator create a dedicated login named `axiom_api` with a unique random password and no administrator privileges. Apply [live/schema.sql](live/schema.sql), [live/mfa.sql](live/mfa.sql) and [live/google.sql](live/google.sql) once each, in order, as the database owner. Existing installations with the base schema need only the two new migrations. The runtime login must not own the schema.
 2. Copy [.env.example](.env.example) to `.env`. Set `DATABASE_URL` to the runtime connection string. For Supabase, use the transaction pooler on port 6543 with username `axiom_api.PROJECT_REF` and no query parameters. The driver verifies TLS using the [Supabase CA](https://supabase.com/docs/guides/platform/ssl-enforcement). Only loopback connections allow plain PostgreSQL.
-3. Set `AXIOM_KEY` to 32 random bytes encoded as 64 hexadecimal characters. Back it up securely. Replacing it without migrating encrypted credentials requires reconnecting private repositories. For model inference, generate a separate 32-byte random hex token. In [edge/index.ts](edge/index.ts) replace the verifier with the SHA-256 digest of that token string. Deploy the function as `incident-embedding` in the same Supabase project. It implements its own bearer authentication, so use the custom-auth deployment mode with gateway JWT verification off. Set `AXIOM_MODEL_URL` to its HTTPS endpoint and `AXIOM_MODEL_TOKEN` to the token on the application server. Keep both credentials outside version control. To refresh the guide index after editing the corpus, run `node --env-file=.env scripts/index-guides.mjs` and rerun tests.
-4. Build and launch.
+3. Set `AXIOM_KEY` to 32 random bytes encoded as 64 hexadecimal characters. Back it up securely. It encrypts authenticator secrets and GitHub credentials. Rotate only with a migration that re-encrypts both or users may lose access. For hosted guide retrieval, generate a separate 32-byte random hex token. In [edge/index.ts](edge/index.ts) replace the verifier with the SHA-256 digest of that token string. Deploy the function as `incident-embedding` in the same Supabase project. It implements its own bearer authentication, so use the custom-auth deployment mode with gateway JWT verification off. Set `AXIOM_MODEL_URL` to its HTTPS endpoint and `AXIOM_MODEL_TOKEN` to the token on the application server. Keep both credentials outside version control. To refresh the guide index after editing the corpus, run `node --env-file=.env scripts/index-guides.mjs` and rerun tests.
+4. To enable SSO, register a [Google web application client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Set the exact production origin, for example `https://axiomops.vercel.app`, under authorized JavaScript origins. Use your deployed home and privacy links for the Google brand, configure the audience and publish it. Set `GOOGLE_CLIENT_ID` to the public web client ID in the production environment and redeploy. No Google client secret is needed. Optionally set `GOOGLE_WORKSPACE_DOMAINS` to a comma-separated list of permitted hosted domains. A missing client ID disables the SSO controls. Use a separate web client for development.
+5. Build and launch.
 
 ```sh
 npm ci
@@ -95,16 +122,21 @@ npm run test:browser
 
 Set `BROWSER_PATH` to a local Chrome executable to skip the browser download. Set `AXIOM_TEST_SOURCES=1` to include live public provider reads in the unit suite.
 
-Two opt-in suites create actual disposable accounts and records. Use a dedicated test deployment, set `BASE_URL` to its origin, and remove the logged test accounts and their owned workspaces after verification.
+The following opt-in suites create actual disposable accounts and records. Use a dedicated test deployment, set `BASE_URL` to its origin, and remove the logged test accounts and their owned workspaces after verification.
 
 | Command | What it checks |
 | --- | --- |
 | `npm run test:tenant` | Two accounts, workspace isolation, role changes, independent approval, stale decisions, CSV and webhook replay, token revocation and persistence |
 | `npm run test:public` | Registration through the website, new incident, proposal, approval, verification, mobile layout and a fresh login |
 | `AXIOM_TEST_AI=1 npm run test:public` | Same browser flow with an actual provider call on a non-sensitive test incident |
+| `AXIOM_TEST_AI=qwen npm run test:public` | Download failure, cancellation, real local inference and reviewed submission through verification. Downloads the model. |
+| `npm run test:security` | Enrollment, session revocation, TOTP replay, protected recovery, code rotation and removal |
+| `npm run test:identity` | Browser enrollment, sign-in challenge, backup login and persistence |
+
+The Google tests use ephemeral signing keys. To verify production SSO, use a permitted managed account and confirm it opens its own workspace. Then link a different, unused Google identity to a password account and confirm that subsequent Google sign-in retains the original membership. Never share real tokens or backup codes in test output.
 
 ## Deployment scope
 
-This is a working small-team incident system. It does not provide enterprise SSO, MFA, automated cross-system remediation, guaranteed uptime, or a certified compliance boundary. Before admitting regulated data, review provider retention, regional processing, backups, access controls and the hosting plan with your organization. The earlier synthetic version is preserved in [Git history](https://github.com/singhpratham586/AxiomOps/tree/ca1a12d2822cdbdb87eb6afee5654f41647109ca). Browser demo snapshots do not migrate into real accounts.
+This is a working small-team incident system. MFA is opt-in. Local inference carries no per-token API fee. Free hosting quotas apply. Review [Vercel plan terms](https://vercel.com/legal/terms) before commercial use. This deployment has no uptime guarantee or compliance certification. Before admitting regulated data, review provider retention, regional processing, backups, access controls and the hosting plan with your organization. The earlier synthetic version is preserved in [Git history](https://github.com/singhpratham586/AxiomOps/tree/ca1a12d2822cdbdb87eb6afee5654f41647109ca). Browser demo snapshots do not migrate into real accounts.
 
 [Third-party notices](NOTICES.txt)

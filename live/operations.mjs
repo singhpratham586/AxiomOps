@@ -120,7 +120,7 @@ async function changeCase(tx, w, user, p, workspace, ai) {
       cause: field(p.cause, 'Cause', 500),
       plan: field(p.plan, 'Plan', 1400),
       evidence: [],
-      model: 'Manual',
+      model: p.origin === 'qwen' ? 'Qwen2.5 0.5B · operator reviewed' : 'Manual',
     }
     body.investigator = user.id
     body.status = 'Awaiting approval'

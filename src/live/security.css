@@ -1,0 +1,126 @@
+.sec-screen {
+  .sec-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--ax-line);
+    padding: 0 clamp(18px, 4vw, 64px);
+    min-height: 68px;
+  }
+  .sec-header svg {
+    vertical-align: middle;
+  }
+  .sec-main {
+    width: min(768px, calc(100% - 36px));
+    margin: auto;
+    padding: clamp(24px, 7vh, 80px) 0 52px;
+  }
+  .sec-narrow {
+    max-width: 540px;
+  }
+  .ax-link {
+    min-height: 36px;
+  }
+  .sec-main h1 {
+    margin: 20px 0 6px;
+  }
+  .sec-main h1:focus {
+    outline: none;
+  }
+  .sec-name {
+    margin-bottom: 28px;
+    font-size: 14px;
+  }
+  .sec-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 16px;
+    padding: 25px var(--ax-pad);
+  }
+  .sec-row + .sec-row {
+    border-top: 1px solid var(--ax-line);
+  }
+  .sec-row > svg {
+    color: var(--ax-secondary);
+  }
+  .sec-row p,
+  .sec-scan p {
+    margin-top: 4px;
+  }
+  .sec-row p {
+    max-width: 47ch;
+  }
+  .sec-enabled {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--lime);
+  }
+  .sec-scan {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 18px;
+  }
+  .sec-scan img {
+    background: white;
+    border-radius: 8px;
+  }
+  .sec-scan details {
+    margin-top: 10px;
+  }
+  .sec-scan summary {
+    cursor: pointer;
+    color: var(--lime);
+  }
+  .sec-scan code {
+    display: block;
+    margin: 8px 0;
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+  .sec-codes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+    gap: 10px;
+    padding: 16px;
+    text-align: center;
+    background: var(--ax-bg);
+    border-radius: 8px;
+  }
+  .sec-codes code {
+    color: var(--ax-main);
+    font-size: 13px;
+  }
+  .sec-main .sec-error {
+    color: #ff9d98;
+  }
+  @media (max-width: 620px) {
+    .sec-row {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 14px;
+      padding: 18px;
+    }
+    .sec-row > :last-child {
+      grid-column: 2;
+      justify-self: start;
+    }
+    .sec-row > svg {
+      align-self: start;
+    }
+    .sec-scan {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sec-scan img {
+      justify-self: center;
+    }
+    .sec-main .ax-btn {
+      min-height: 42px;
+    }
+    .sec-main .ax-form input {
+      min-height: 44px;
+      font-size: 16px;
+    }
+  }
+}

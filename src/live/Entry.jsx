@@ -2,7 +2,9 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { ArrowRight, ArrowLeft, ShieldCheck, Copy, Check, KeyRound } from 'lucide-react'
 import Brand from '../Brand.jsx'
 import ParticleCore from '../scene/ParticleCore.jsx'
+import Google, { Factor } from './Google.jsx'
 import './entry.css'
+const Security = lazy(() => import('./Security.jsx'))
 const Console = lazy(() => import('./Console.jsx'))
 
 async function call(action, params = {}) {
@@ -24,7 +26,9 @@ const title = {
   login: 'Sign in',
   register: 'Create account',
   recover: 'Reset password',
-  changePassword: 'Account security',
+  security: 'Account security',
+  changePassword: 'Change password',
+  google: 'Google sign-in',
   backup: 'Save your recovery code',
   loading: 'Opening workspace…',
   failed: 'Connection interrupted',
@@ -52,7 +56,21 @@ export default function Entry() {
     [busy, wait] = useState(false),
     [code, save] = useState(''),
     [copied, copy] = useState(false)
+  const [challenge, askFactor] = useState(false)
+  const [sso, setSso] = useState(null)
+  const [google, setGoogle] = useState(null)
+  useEffect(() => {
+    call('googleConfig')
+      .then(setSso)
+      .catch(() => {})
+  }, [])
+  async function beginGoogle(link, currentPassword, factor) {
+    const config = await call('googleStart', { link, currentPassword, factor })
+    setGoogle({ ...config, link })
+    change('google')
+  }
   function change(next) {
+    askFactor(false)
     if (next !== 'console') document.title = title[next] + ' · AxiomOps'
     fail('')
     setMode(next)
@@ -134,6 +152,7 @@ export default function Entry() {
   async function submit(e) {
     e.preventDefault()
     if (busy) return
+    const form = e.currentTarget
     wait(true)
     fail('')
     try {
@@ -148,11 +167,35 @@ export default function Entry() {
         save(recoveryCode)
       } else await load()
     } catch (e) {
+      if (e.status === 428) askFactor(true)
+      if (form.elements.factor) {
+        form.elements.factor.value = ''
+        form.elements.factor.focus()
+      }
       fail(e.message)
     } finally {
       wait(false)
     }
   }
+  if (mode === 'security' && initial)
+    return (
+      <Suspense
+        fallback={
+          <div role="status" className="entry-wait">
+            Opening security…
+          </div>
+        }
+      >
+        <Security
+          user={initial.user}
+          call={api}
+          changePassword={() => change('changePassword')}
+          close={load}
+          signOut={signOut}
+          linkGoogle={sso?.configured ? (password, factor) => beginGoogle(true, password, factor) : undefined}
+        />
+      </Suspense>
+    )
   if (mode === 'console' && initial)
     return (
       <Suspense
@@ -167,7 +210,7 @@ export default function Entry() {
           api={api}
           initial={initial}
           signOut={signOut}
-          account={() => change('changePassword')}
+          account={() => change('security')}
         />
       </Suspense>
     )
@@ -198,7 +241,9 @@ export default function Entry() {
               {error}
             </p>
           )}
-          {mode === 'failed' ? (
+          {mode === 'google' ? (
+            <Google config={google} call={call} announce={announce} />
+          ) : mode === 'failed' ? (
             <button className="entry-go" onClick={load}>
               Try again
             </button>
@@ -299,6 +344,7 @@ export default function Entry() {
                     />
                   </label>
                 )}
+                {challenge && <Factor />}
                 {login && (
                   <button className="entry-text" type="button" onClick={() => change('recover')}>
                     <KeyRound size={14} /> Forgot password?
@@ -309,13 +355,32 @@ export default function Entry() {
                   <ArrowRight size={18} />
                 </button>
               </form>
+              {(login || register) && sso?.configured && (
+                <button
+                  className="entry-sso"
+                  disabled={busy}
+                  onClick={async () => {
+                    wait(true)
+                    fail('')
+                    try {
+                      await beginGoogle(false)
+                    } catch (e) {
+                      fail(e.message)
+                    } finally {
+                      wait(false)
+                    }
+                  }}
+                >
+                  Continue with {sso.workspaceOnly ? 'Google Workspace' : 'Google'}
+                </button>
+              )}
               <div className="entry-other">
                 {login ? 'New to AxiomOps? ' : register ? 'Already registered? ' : ''}
                 <button
                   disabled={busy}
-                  onClick={() => change(login ? 'register' : settings ? 'console' : 'login')}
+                  onClick={() => change(login ? 'register' : settings ? 'security' : 'login')}
                 >
-                  {login ? 'Create account' : settings ? 'Back to workspace' : 'Sign in'}
+                  {login ? 'Create account' : settings ? 'Back to security' : 'Sign in'}
                 </button>
               </div>
             </>

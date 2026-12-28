@@ -16,6 +16,7 @@ const host = open ? '127.0.0.1' : process.env.HOST || '127.0.0.1'
 const types = {
   '.css': 'text/css',
   '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
@@ -52,8 +53,9 @@ server.on('request', async (req, res) => {
       .writeHead(200, {
         'Content-Type': types[ext],
         'Cache-Control': name.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-cache',
+        'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
         'Content-Security-Policy':
-          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+          "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' blob: https://huggingface.co https://*.hf.co https://*.huggingface.co https://accounts.google.com/gsi/; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
       })
       .end(data)
   } catch (e) {

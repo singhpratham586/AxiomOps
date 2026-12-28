@@ -17,6 +17,7 @@ import {
 import { Head, Status, Select, Empty, dateTime, Modal } from '../workspace/core.jsx'
 import { Action, Link, PanelTitle, submit, useLive } from './ui.jsx'
 
+import Draft from './Draft.jsx'
 const titles = {
   assign: 'Change owner',
   note: 'Add evidence',
@@ -371,15 +372,19 @@ export default function Case() {
                   </strong>
                   <p>
                     {write
-                      ? 'Ask AI to analyze the incident or prepare a plan yourself. Both require approval.'
+                      ? 'Draft a plan on your device, match a response guide with AI or write a proposal. All plans require approval.'
                       : 'An owner or operator can submit an investigation.'}
                   </p>
                 </div>
               </div>
               {write && (
                 <div className="ax-inv-action ax-decisions">
-                  <Action primary onClick={() => open('investigate')} loading={working}>
+                  <Action primary onClick={() => open('generate')}>
                     <Sparkles size={15} />
+                    Generate with Qwen
+                  </Action>
+                  <Action onClick={() => open('investigate')} loading={working}>
+                    <ScanSearch size={15} />
                     Investigate with AI
                   </Action>
                   <Action onClick={() => open('propose')}>
@@ -416,7 +421,8 @@ export default function Case() {
                           ' cosine similarity'
                         : 'No reliable match'}
                       <br />
-                      This score compares the meaning of the report and the guide. Verify the cause independently.
+                      This score compares the meaning of the report and the guide. Verify the cause
+                      independently.
                     </p>
                   )}
                   <h3>{findings.model === 'GTE-small' ? 'Hypothesis' : 'Likely cause'}</h3>
@@ -546,7 +552,11 @@ export default function Case() {
           </section>
         </div>
       </div>
-      {decision && <Decision {...decision} close={() => setDecision(null)} />}
+      {decision?.mode === 'generate' ? (
+        <Draft item={decision.item} close={() => setDecision(null)} />
+      ) : (
+        decision && <Decision {...decision} close={() => setDecision(null)} />
+      )}
     </>
   )
 }

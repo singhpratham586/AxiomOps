@@ -1,6 +1,7 @@
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { digest, token, check, field, limit, makeWorkspace } from './db.mjs'
+import { enforceFactor } from './mfa.mjs'
 const derive = promisify(scrypt)
 async function passwordHash(password, salt = randomBytes(16).toString('hex')) {
   const bytes = await derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
@@ -16,8 +17,20 @@ function verifyPassword(value) {
 function equal(a, b) {
   return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 }
-function identify({ id, username, name }) {
-  return { id, username, name }
+export async function passwordMatches(value, stored) {
+  const calculated = await passwordHash(verifyPassword(value), stored?.split(':')[0])
+  return Boolean(stored) && equal(calculated, stored)
+}
+function identify({ id, username, name, mfa, has_password, google_email, sso_recent }) {
+  return {
+    id,
+    username,
+    name,
+    mfa: !!mfa,
+    google: google_email || null,
+    hasPassword: !!has_password,
+    ssoRecent: !!sso_recent,
+  }
 }
 export const secure = () =>
   !!process.env.VERCEL || process.env.NODE_ENV === 'production' || !!process.env.AXIOM_HTTPS
@@ -42,8 +55,9 @@ export function sessionDigest(req) {
   return digest(raw || '')
 }
 export async function current(sql, session) {
-  const [row] =
-    await sql`select u.id,u.username,u.name from ops.sessions s join ops.users u on u.id=s.account where s.digest=${session} and s.expires>now()`
+  const [row] = await sql`select u.id,u.username,u.name,u.google_email,u.mfa_secret is not null as mfa,
+       u.password_hash is not null as has_password, s.sso_at > now() - interval '5 minutes' as sso_recent
+       from ops.sessions s join ops.users u on u.id=s.account where s.digest=${session} and s.expires>now()`
   check(row, 'Please sign in to continue.', 401)
   return identify(row)
 }
@@ -62,19 +76,23 @@ export async function sign(sql, p, ip, session) {
   const id = token()
   let account, original
   if (!signup) {
-    const [row] = await sql`select * from ops.users where username=${username}`
+    const [row] = await sql`select id,password_hash,recovery_hash from ops.users where username=${username}`
     if (reset) {
       const attempt = digest(field(p.recoveryCode, 'Recovery code', 100))
-      check(row && equal(attempt, row.recovery_hash), 'Invalid username or recovery code.', 401)
-    } else {
-      const computed = await passwordHash(
-        change ? verifyPassword(p.currentPassword) : password,
-        row?.password_hash.split(':')[0]
+      check(
+        row?.password_hash && row.recovery_hash && equal(attempt, row.recovery_hash),
+        'Invalid username or recovery code.',
+        401
       )
-      check(row && equal(computed, row.password_hash), 'Invalid username or password.', 401)
+    } else {
+      check(
+        await passwordMatches(change ? p.currentPassword : password, row?.password_hash),
+        'Invalid username or password.',
+        401
+      )
     }
-    account = identify(row)
-    original = row.password_hash
+    original = row
+    if (p.factor) await limit(sql, 'factor:' + row.id, 10, 600)
   }
   const hash = code ? await passwordHash(password) : null
   const workspace = await sql.begin(async (tx) => {
@@ -84,18 +102,30 @@ export async function sign(sql, p, ip, session) {
       const [row] =
         await tx`insert into ops.users(name,username,password_hash,recovery_hash) values(${name},${username},${hash},${digest(code)}) on conflict do nothing returning id,name,username`
       check(row, 'This username is unavailable.', 409)
-      account = identify(row)
+      account = identify({ ...row, has_password: true })
       workspace = await makeWorkspace(tx, account, name + '’s team')
     } else {
-      const [latest] = await tx`select password_hash from ops.users where id=${account.id} for update`
-      check(latest?.password_hash === original, 'Account changed. Please sign in again.', 401)
+      const [latest] = await tx`select * from ops.users where id=${original.id} for update`
+      check(
+        latest?.password_hash === original.password_hash &&
+          (!reset || latest.recovery_hash === original.recovery_hash),
+        'Account changed. Please sign in again.',
+        401
+      )
+      if (change) {
+        const active = await current(tx, session)
+        check(active.id === latest.id, 'Please sign in again.', 401)
+      }
+      await enforceFactor(tx, latest, p.factor)
+      account = identify({ ...latest, mfa: !!latest.mfa_secret, has_password: true })
       if (code) {
-        await tx`update ops.users set password_hash=${hash},recovery_hash=${digest(code)} where id=${account.id}`
+        await tx`update ops.users set password_hash=${hash},recovery_hash=${digest(code)},
+          mfa_pending=null,mfa_pending_until=null,mfa_pending_session=null where id=${account.id}`
         await tx`delete from ops.sessions where account=${account.id}`
       }
     }
     await tx`delete from ops.sessions where digest=${session}`
-    await tx`insert into ops.sessions values(${digest(id)},${account.id},now()+interval '12 hours')`
+    await tx`insert into ops.sessions(digest,account,expires) values(${digest(id)},${account.id},now()+interval '12 hours')`
     return workspace
   })
   return { user: account, session: id, workspace, recoveryCode: code }

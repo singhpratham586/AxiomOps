@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { Fault, check, database, snapshot, limit } from './db.mjs'
 import { sign, current, sessionDigest, cookie } from './auth.mjs'
+import { factorAction } from './mfa.mjs'
+import { googleConfig, googleStart, googleFinish, identityCookie } from './google.mjs'
 import { command, receive } from './operations.mjs'
 
 async function read(req) {
@@ -57,9 +59,19 @@ export function handler(hook = false) {
       if (hook) {
         await limit(sql, 'incoming:' + ip, 180, 60)
         data = await receive(sql, req.headers.authorization, p)
+      } else if (p.action === 'googleConfig') {
+        data = googleConfig()
+      } else if (p.action === 'googleStart') {
+        const start = await googleStart(sql, p, session, ip)
+        res.setHeader('Set-Cookie', identityCookie(start.key))
+        data = start.config
+      } else if (p.action === 'googleFinish') {
+        const next = await googleFinish(sql, p, session, ip, req.headers.cookie)
+        res.setHeader('Set-Cookie', [cookie(next), identityCookie('')])
+        data = { signedIn: true }
       } else if (p.action === 'logout') {
         await sql`delete from ops.sessions where digest=${session}`
-        res.setHeader('Set-Cookie', cookie(''))
+        res.setHeader('Set-Cookie', [cookie(''), identityCookie('')])
         data = { signedOut: true }
       } else if (['register', 'login', 'recover', 'changePassword'].includes(p.action)) {
         const result = await sign(sql, p, ip, session)
@@ -67,7 +79,9 @@ export function handler(hook = false) {
         data = { ...(await snapshot(sql, result.user, result.workspace)), recoveryCode: result.recoveryCode }
       } else {
         const user = await current(sql, session)
-        data = await command(sql, user, session, p, origin)
+        data = ['mfaBegin', 'mfaConfirm', 'mfaRefresh', 'mfaDisable'].includes(p.action)
+          ? await factorAction(sql, user, session, p)
+          : await command(sql, user, session, p, origin)
       }
       res.end(JSON.stringify(data))
     } catch (error) {

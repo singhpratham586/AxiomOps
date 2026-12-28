@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Privacy · AxiomOps</title>
+    <link rel="icon" href="/mark.svg" />
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #0a0c0e;
+        color: #ebeeef;
+        font:
+          16px/1.65 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 44rem;
+        margin: auto;
+        padding: clamp(22px, 5vw, 68px) 18px 80px;
+      }
+      nav {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid #323537;
+        padding-bottom: 20px;
+      }
+      a {
+        color: #c2ff89;
+        text-underline-offset: 4px;
+      }
+      nav a {
+        text-decoration: none;
+      }
+      h1 {
+        font-size: clamp(2.6rem, 7vw, 4.8rem);
+        letter-spacing: -0.06em;
+        line-height: 1.05;
+        margin: 62px 0 20px;
+      }
+      h2 {
+        font-size: 1.25rem;
+        letter-spacing: -0.025em;
+        margin: 32px 0 6px;
+      }
+      p {
+        color: #bdc5cb;
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav><a href="/">← AxiomOps</a><a href="/app/dashboard">Open workspace ↗</a></nav>
+      <h1>Privacy notice</h1>
+      <p>
+        AxiomOps helps teams investigate incidents. This notice explains how this installation handles
+        identity, incident records and optional AI features.
+      </p>
+      <h2>Sign-in and Google Workspace</h2>
+      <p>
+        When you choose Google, Google Identity Services receives your sign-in request. AxiomOps verifies the
+        signed response, including the hosted domain. We use your Google account identifier and verified email
+        for sign-in and account linking. We use your profile name to create a new account. We do not request
+        Gmail, Drive, calendar or directory access. We do not sell Google data, use it for advertising or
+        train models with it.
+      </p>
+      <p>
+        For password accounts we store a display name, username and salted password hash. Optional
+        authenticator keys are encrypted and backup codes are stored as digests. Session cookies last up to 12
+        hours. A separate Google sign-in challenge expires after 10 minutes. The site uses browser storage for
+        display preferences and to synchronize sign-outs between tabs.
+      </p>
+      <h2>Workspace data</h2>
+      <p>
+        Vercel serves this site and runs the API. Supabase hosts account, integration, incident and audit
+        records. Workspace members can see member names, usernames, roles and shared incident activity. Only
+        connect sources you are allowed to use. Do not enter secrets into incident text. GitHub credentials
+        are encrypted and used to read the selected repository. Disconnecting a source stops new intake and
+        leaves prior records in place.
+      </p>
+      <h2>AI and external services</h2>
+      <p>
+        Generate with Qwen downloads model weights from Hugging Face to your browser. The browser generates
+        the draft locally and can cache the model. AxiomOps stores the reviewed proposal when you submit it.
+        The separate guide search sends the displayed report to a Supabase Edge Function for embedding after
+        your confirmation. The resulting vector can be stored with the case for similarity searches.
+      </p>
+      <p>
+        Hosting and sign-in providers receive ordinary connection metadata, such as IP addresses. AxiomOps
+        uses request identifiers and rate limits for reliability and abuse prevention. Our use of Google user
+        data follows the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy"
+          >Google API Services User Data Policy</a
+        >, including its Limited Use requirements.
+      </p>
+      <h2>Retention and choices</h2>
+      <p>
+        Account and workspace records persist until removed by the service operator. Audit history is retained
+        with the workspace. Signing out ends the current session. Clearing site data removes cached model
+        weights and local preferences. You can manage Google access in
+        <a href="https://myaccount.google.com/connections">Google account connections</a>. Revoking Google
+        access does not delete existing AxiomOps records.
+      </p>
+      <p>
+        To request access, correction or deletion, contact the service operator through the support address on
+        the Google consent screen or your workspace owner. Identify your username and workspace and keep
+        passwords, codes and incident details out of the request.
+      </p>
+    </main>
+  </body>
+</html>

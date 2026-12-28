@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1140" height="564" viewBox="0 0 1140 564"
      role="img" aria-labelledby="title desc">
   <title id="title">AxiomOps · From alert to verified outcome</title>
-  <desc id="desc">AxiomOps turns GitHub issues, status incidents, authenticated webhook alerts and CSV rows into workspace incidents. Investigators add evidence and draft a plan manually or with GTE-small. Policy can require a second reviewer. After approval, an operator applies the change in the source system, checks the outcome and records it. PostgreSQL stores the incident and audit trail. AxiomOps never writes changes back to source systems automatically.</desc>
+  <desc id="desc">AxiomOps turns GitHub issues, status incidents, authenticated webhook alerts and CSV rows into workspace incidents. Investigators add evidence and draft a plan manually, with local Qwen generation or with GTE-small guide retrieval. Policy can require a second reviewer. After approval, an operator applies the change in the source system, checks the outcome and records it. PostgreSQL stores the incident and audit trail. AxiomOps never writes changes back to source systems automatically.</desc>
   <defs>
     <style>
       text { fill:#f3f5f4; font-family:"Geist",Inter,"Segoe UI",Arial,sans-serif }
@@ -158,7 +158,7 @@
   </g>
   <g text-anchor="middle">
     <text class="name" x="546" y="416">Draft a proposal</text>
-    <text class="detail" x="546" y="443">Match a guide or write your own.</text>
+    <text class="detail" x="546" y="443">Qwen, guide search or manual.</text>
   </g>
   <g class="decision">
     <g transform="translate(785 187)">

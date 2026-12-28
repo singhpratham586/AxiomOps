@@ -30,7 +30,7 @@ const phases = [
   },
   {
     title: 'Investigate the evidence',
-    text: 'Add your observations to the incident. When you request an investigation, AI uses the title and description to suggest a cause and a plan for your team to review.',
+    text: 'Add your observations to the incident. Generate a likely cause and a resolution plan with Qwen in your browser, then check the draft against your evidence.',
     to: '/app/investigations',
     link: 'View investigations',
   },
@@ -388,7 +388,7 @@ export default function Sections() {
             <a href="/" aria-label="AxiomOps home">
               <Brand />
             </a>
-            <span>Enterprise AI Operations</span>
+            <a href="/privacy.html">Privacy</a>
             <a href="#root">
               Back to top <ArrowUp size={15} />
             </a>
