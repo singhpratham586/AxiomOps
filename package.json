@@ -14,6 +14,8 @@
     "test": "node --test live/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:public": "node tests/live.mjs",
+    "test:google-browser": "node tests/google-flow.mjs --browser",
+    "test:google-flow": "node tests/google-flow.mjs",
     "test:sso": "node tests/sso.mjs",
     "test:security": "node tests/security.mjs",
     "test:identity": "node tests/identity.mjs",
@@ -36,6 +38,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@vitejs/plugin-react": "^5.0.4",
     "axe-core": "^4.14.1",
     "playwright": "^1.66.1",

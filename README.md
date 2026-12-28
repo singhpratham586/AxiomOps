@@ -37,8 +37,9 @@ The model receives the incident title, severity and a bounded excerpt that prese
 
 - **Enable MFA** from your profile under **Account security → Set up MFA**. Scan the locally generated QR code with a time-based authenticator, then enter its six-digit code. Keep all eight one-use backup codes in a password manager. The password recovery code is separate. Password reset still requires the second factor.
 - **Lost device** — sign in with a backup code. Disable MFA using another valid code and enroll your replacement device. Replacing backup codes invalidates the entire former set. Keep multiple unused codes available. There is no self-service override after losing every factor.
-- **Existing account** — choose **Account security → Link Google Workspace** and verify your password and any enrolled second factor. Linking ends other sessions. Signing in with a previously unknown Google identity creates a separate private workspace. A matching email never grants access to a team.
-- **Google accounts** — only managed identities pass the default hosted-domain check. Each workspace still controls membership. Sign in again within five minutes before changing MFA on a Google-only account. This is Google Identity Services sign-in with OIDC ID tokens. SAML, SCIM and organization-wide enforcement are outside this release.
+- **Existing account** — choose **Account security → Link Google account** and verify your password and any enrolled second factor. Linking ends other sessions. Signing in with a previously unknown Google identity creates a separate private workspace. A matching email never grants access to a team.
+- **Google accounts** — the [public deployment](https://axiomops.vercel.app/app/dashboard) accepts personal Gmail and managed Google Workspace accounts. Choose **Continue with Google**. If MFA is enabled, AxiomOps requests an authenticator or backup code before opening your workspace. Sign in again within five minutes before changing MFA on a Google-only account.
+- **Identity boundaries** — the server verifies the Google signature, issuer, audience, lifetime and single-use sign-in challenge. A signed hosted domain controls Workspace access. A personal account must have a verified `@gmail.com` address. Other consumer email domains are excluded. AxiomOps identifies accounts using the stable Google subject and checks membership separately. [Google’s ID token validation guide](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) explains the claims. SAML, SCIM and organization-wide enforcement are outside this release.
 
 [Privacy and data handling](https://axiomops.vercel.app/privacy.html) · [Identity verifier](live/google.mjs) · [Authenticator and backup codes](live/mfa.mjs)
 
@@ -100,7 +101,7 @@ Use Node.js 22.16 or newer, npm and a new PostgreSQL database. Keep development 
 1. As a database administrator create a dedicated login named `axiom_api` with a unique random password and no administrator privileges. Apply [live/schema.sql](live/schema.sql), [live/mfa.sql](live/mfa.sql) and [live/google.sql](live/google.sql) once each, in order, as the database owner. Existing installations with the base schema need only the two new migrations. The runtime login must not own the schema.
 2. Copy [.env.example](.env.example) to `.env`. Set `DATABASE_URL` to the runtime connection string. For Supabase, use the transaction pooler on port 6543 with username `axiom_api.PROJECT_REF` and no query parameters. The driver verifies TLS using the [Supabase CA](https://supabase.com/docs/guides/platform/ssl-enforcement). Only loopback connections allow plain PostgreSQL.
 3. Set `AXIOM_KEY` to 32 random bytes encoded as 64 hexadecimal characters. Back it up securely. It encrypts authenticator secrets and GitHub credentials. Rotate only with a migration that re-encrypts both or users may lose access. For hosted guide retrieval, generate a separate 32-byte random hex token. In [edge/index.ts](edge/index.ts) replace the verifier with the SHA-256 digest of that token string. Deploy the function as `incident-embedding` in the same Supabase project. It implements its own bearer authentication, so use the custom-auth deployment mode with gateway JWT verification off. Set `AXIOM_MODEL_URL` to its HTTPS endpoint and `AXIOM_MODEL_TOKEN` to the token on the application server. Keep both credentials outside version control. To refresh the guide index after editing the corpus, run `node --env-file=.env scripts/index-guides.mjs` and rerun tests.
-4. To enable SSO, register a [Google web application client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Set the exact production origin, for example `https://axiomops.vercel.app`, under authorized JavaScript origins. Use your deployed home and privacy links for the Google brand, configure the audience and publish it. Set `GOOGLE_CLIENT_ID` to the public web client ID in the production environment and redeploy. No Google client secret is needed. Optionally set `GOOGLE_WORKSPACE_DOMAINS` to a comma-separated list of permitted hosted domains. A missing client ID disables the SSO controls. Use a separate web client for development.
+4. To enable SSO, register a [Google web application client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Set the exact production origin, for example `https://axiomops.vercel.app`, under authorized JavaScript origins. Use your deployed home and privacy links for the Google brand, configure the audience and publish it. Set `GOOGLE_CLIENT_ID` to the public web client ID in the production environment and redeploy. No Google client secret is needed. Set `GOOGLE_ALLOW_PERSONAL=true` to allow personal Gmail alongside managed accounts. Leaving it unset or false keeps a private installation Workspace-only. Optionally set `GOOGLE_WORKSPACE_DOMAINS` to a comma-separated list of permitted managed hosted domains. This list always applies to managed identities, independently of the Gmail switch. A missing client ID disables the SSO controls. Use a separate web client for development.
 5. Build and launch.
 
 ```sh
@@ -118,6 +119,8 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:browser
+npm run test:google-flow
+npm run test:google-browser
 ```
 
 Set `BROWSER_PATH` to a local Chrome executable to skip the browser download. Set `AXIOM_TEST_SOURCES=1` to include live public provider reads in the unit suite.
@@ -131,11 +134,11 @@ The following opt-in suites create actual disposable accounts and records. Use a
 | `AXIOM_TEST_AI=1 npm run test:public` | Same browser flow with an actual provider call on a non-sensitive test incident |
 | `AXIOM_TEST_AI=qwen npm run test:public` | Download failure, cancellation, real local inference and reviewed submission through verification. Downloads the model. |
 | `npm run test:security` | Enrollment, session revocation, TOTP replay, protected recovery, code rotation and removal |
-| `npm run test:identity` | Browser enrollment, sign-in challenge, backup login and persistence |
+| `npm run test:identity` | Browser enrollment, TOTP and backup login, replay rejection, protected password recovery and sign-out |
 
-Run `npm run test:sso` with `BASE_URL` to check the live Google sign-in challenge, cookie and provider button without using an account. [Google’s web client guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) recommends the strict-origin-when-cross-origin referrer policy so the button receives the authorized origin.
+Run `npm run test:sso` with `BASE_URL` to check the live Google sign-in challenge, cookie and provider button without using an account. Set `AXIOM_TEST_WORKSPACE_ONLY=1` when checking a managed-only installation. [Google’s web client guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) recommends the strict-origin-when-cross-origin referrer policy so the button receives the authorized origin.
 
-The Google unit tests use ephemeral signing keys. To verify production SSO, use a permitted managed account and confirm it opens its own workspace. Then link a different, unused Google identity to a password account and confirm that subsequent Google sign-in retains the original membership. Never share real tokens or backup codes in test output.
+The Google flow suites use in-memory PostgreSQL and ephemeral signing keys. The browser suite serves the built app on loopback and uses a test identity picker for Gmail and Workspace. It exercises the real API and session cookies, TOTP enrollment, sign-in, backup codes, and logout. For a live provider check, sign in with an authorized identity and confirm that signing out and back in retains the same workspace. Never share real tokens or backup codes in test output.
 
 ## Deployment scope
 

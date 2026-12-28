@@ -209,3 +209,8 @@
   border-color: var(--lime);
   color: var(--lime);
 }
+.entry .entry-google-note {
+  display: block;
+  text-align: center;
+  margin-top: 8px;
+}

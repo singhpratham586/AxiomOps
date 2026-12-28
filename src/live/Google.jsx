@@ -24,7 +24,7 @@ export default function Google({ config, call, announce }) {
   const [credential, save] = useState('')
   const [busy, wait] = useState(false)
   const [ready, setReady] = useState(false)
-  const back = () => location.replace(location.href)
+  const back = () => location.reload()
   async function finish(token, factor) {
     wait(true)
     fail('')
@@ -78,10 +78,10 @@ export default function Google({ config, call, announce }) {
     <>
       <p>
         {config.link
-          ? 'Select the Google account you want to link. This signs you out on other devices.'
+          ? 'Select the Google account you own and want to link. This signs you out on other devices.'
           : config.workspaceOnly
             ? 'Use your managed Google Workspace account.'
-            : 'Choose your Google account.'}
+            : 'Use a personal Gmail or managed Google Workspace account.'}
       </p>
       {error && (
         <p role="alert" className="entry-error">

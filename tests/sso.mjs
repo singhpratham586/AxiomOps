@@ -19,12 +19,17 @@ try {
     (r) => r.url() === origin + '/api/ops' && r.request().postDataJSON()?.action === 'googleStart'
   )
   const iframe = page.waitForResponse((r) => r.url().startsWith('https://accounts.google.com/gsi/button'))
-  await button('Continue with Google Workspace').click()
+  const managedOnly = process.env.AXIOM_TEST_WORKSPACE_ONLY === '1'
+  if (!managedOnly) await page.getByText('Personal Gmail and Google Workspace', { exact: true }).waitFor()
+  await button(managedOnly ? 'Continue with Google Workspace' : 'Continue with Google').click()
   const start = await begun
   assert.equal(start.status(), 200)
   const data = await start.json()
-  assert(data.workspaceOnly && data.configured && data.nonce && data.clientId)
-  assert.equal((await iframe).status(), 200)
+  assert.equal(data.workspaceOnly, managedOnly)
+  assert(data.configured && data.nonce && data.clientId)
+  const gis = await iframe
+  assert.equal(gis.status(), 200)
+  assert.equal(new URL(gis.url()).searchParams.get('client_id'), data.clientId)
   await page.locator('iframe[src^="https://accounts.google.com/gsi/button"]').waitFor({ state: 'visible' })
   const cookies = await page.context().cookies(origin)
   assert(
@@ -40,7 +45,8 @@ try {
   await button('Back to sign in').click()
   await button('Sign in').waitFor()
   console.log(
-    'Managed-only configuration, sign-in challenge, Google Identity Services button and return path passed. No Google account used.'
+    (managedOnly ? 'Workspace-only' : 'Gmail and Workspace') +
+      ' configuration, sign-in challenge, Google Identity Services button and return path passed. No Google account used.'
   )
 } finally {
   await browser.close()

@@ -192,6 +192,7 @@ export default function Entry() {
           changePassword={() => change('changePassword')}
           close={load}
           signOut={signOut}
+          workspaceOnly={sso?.workspaceOnly}
           linkGoogle={sso?.configured ? (password, factor) => beginGoogle(true, password, factor) : undefined}
         />
       </Suspense>
@@ -356,23 +357,28 @@ export default function Entry() {
                 </button>
               </form>
               {(login || register) && sso?.configured && (
-                <button
-                  className="entry-sso"
-                  disabled={busy}
-                  onClick={async () => {
-                    wait(true)
-                    fail('')
-                    try {
-                      await beginGoogle(false)
-                    } catch (e) {
-                      fail(e.message)
-                    } finally {
-                      wait(false)
-                    }
-                  }}
-                >
-                  Continue with {sso.workspaceOnly ? 'Google Workspace' : 'Google'}
-                </button>
+                <>
+                  <button
+                    className="entry-sso"
+                    disabled={busy}
+                    onClick={async () => {
+                      wait(true)
+                      fail('')
+                      try {
+                        await beginGoogle(false)
+                      } catch (e) {
+                        fail(e.message)
+                      } finally {
+                        wait(false)
+                      }
+                    }}
+                  >
+                    Continue with {sso.workspaceOnly ? 'Google Workspace' : 'Google'}
+                  </button>
+                  {!sso.workspaceOnly && (
+                    <small className="entry-google-note">Personal Gmail and Google Workspace</small>
+                  )}
+                </>
               )}
               <div className="entry-other">
                 {login ? 'New to AxiomOps? ' : register ? 'Already registered? ' : ''}

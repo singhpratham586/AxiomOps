@@ -1,4 +1,5 @@
 // Opt in with BASE_URL on an AxiomOps instance you control. This creates one QA account.
+// Budget per run: 10 identity requests (1 registration, 7 login, 2 recovery), 6 factor attempts.
 import { randomBytes } from 'node:crypto'
 import { TOTP } from 'otpauth'
 import { chromium } from 'playwright'
@@ -45,6 +46,36 @@ async function run() {
     await accountAction('Sign out')
     await button('Sign in').waitFor()
   }
+  // Submit via the UI. Only check HTTP status and server time, never log response bodies.
+  async function submit(action, label, status) {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url() === url.origin + '/api/ops' &&
+          r.request().method() === 'POST' &&
+          r.request().postDataJSON()?.action === action
+      ),
+      button(label).click(),
+    ])
+    check(response.status() === status, 'Unexpected authentication status')
+    return Date.parse(response.headers().date) || Date.now()
+  }
+  async function challenge(value, recoveryCode) {
+    await field('username').fill(username)
+    await field('password').fill(value)
+    if (recoveryCode) {
+      await field('recoveryCode').fill(recoveryCode)
+      await field('confirm').fill(value)
+      await submit('recover', 'Reset password', 428)
+    } else await submit('login', 'Sign in', 428)
+    await field('factor').waitFor()
+    check(!(await page.locator('.ax-profile, .entry-code').count()), 'MFA challenge was bypassed')
+  }
+  async function signInWith(factor) {
+    await field('factor').fill(factor)
+    await submit('login', 'Sign in', 200)
+    await page.locator('.ax-profile').waitFor()
+  }
 
   stage = 'registration'
   console.log('Disposable account', username)
@@ -55,25 +86,16 @@ async function run() {
   await field('username').fill(username)
   await field('password').fill(password)
   await field('confirm').fill(password)
-  await button('Create account').click()
+  await submit('register', 'Create account', 200)
+  const recoveryCode = (await page.locator('.entry-code code').innerText()).trim()
+  check(recoveryCode.length > 0, 'Missing account recovery code')
   await button('I’ve saved my code').click()
 
   stage = 'authenticator setup'
   await accountAction('Account security')
   await button('Set up MFA').click()
   await field('currentPassword').fill(password)
-  // Read only the server clock from the setup response. Obtain the key through the UI.
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (r) =>
-        r.url() === url.origin + '/api/ops' &&
-        r.request().method() === 'POST' &&
-        r.request().postDataJSON()?.action === 'mfaBegin'
-    ),
-    button('Continue').click(),
-  ])
-  check(response.ok(), 'Could not start enrollment')
-  const serverTime = Date.parse(response.headers().date) || Date.now()
+  const serverTime = await submit('mfaBegin', 'Continue', 200)
   const details = page.locator('.sec-scan details')
   await details.waitFor()
   if (!(await details.evaluate((el) => el.open))) await details.locator('summary').click()
@@ -81,7 +103,7 @@ async function run() {
   check(/^[A-Z2-7]{32}$/.test(secret), 'Missing manual setup key')
   const authenticator = new TOTP({ secret, digits: 6, algorithm: 'SHA1', period: 30 })
   await field('factor').fill(authenticator.generate({ timestamp: serverTime }))
-  await button('Enable MFA').click()
+  await submit('mfaConfirm', 'Enable MFA', 200)
 
   stage = 'backup code issuance'
   await button('I’ve saved my codes').waitFor()
@@ -97,16 +119,41 @@ async function run() {
   await signOut()
 
   stage = 'password challenge'
-  await field('username').fill(username)
-  await field('password').fill(password)
-  await button('Sign in').click()
-  await field('factor').waitFor()
-  check(!(await page.locator('.ax-profile').count()), 'Workspace opened before MFA')
+  await challenge(password)
   stage = 'backup code sign-in'
+  await signInWith(codes[0])
+  await signOut()
+
+  stage = 'backup code replay rejection'
+  await challenge(password)
   await field('factor').fill(codes[0])
-  await button('Sign in').click()
+  const rejectedAt = await submit('login', 'Sign in', 400)
+  await page.getByRole('alert').filter({ hasText: 'Invalid or already used code' }).waitFor()
+  check((await field('factor').inputValue()) === '', 'Rejected factor was not cleared')
+  check(!(await page.locator('.ax-profile').count()), 'Reused backup code opened workspace')
+
+  stage = 'authenticator sign-in'
+  // Enrollment consumed its counter. Use the next tick if still within that same period.
+  const nextTick = (Math.floor(serverTime / 30_000) + 1) * 30_000
+  await signInWith(authenticator.generate({ timestamp: Math.max(nextTick, rejectedAt) }))
+  await signOut()
+
+  stage = 'password recovery challenge'
+  const newPassword = randomBytes(24).toString('hex')
+  await button('Forgot password?').click()
+  await challenge(newPassword, recoveryCode)
+  stage = 'password recovery with MFA'
+  await field('factor').fill(codes[1])
+  await submit('recover', 'Reset password', 200)
+  const replacement = (await page.locator('.entry-code code').innerText()).trim()
+  check(replacement && replacement !== recoveryCode, 'Account recovery code did not rotate')
+  await button('I’ve saved my code').click()
+  await signOut()
+
+  stage = 'new password and MFA persistence'
+  await challenge(newPassword)
+  await signInWith(codes[2])
   await accountAction('Account security')
-  stage = 'enrollment persistence'
   await button('Disable MFA').waitFor()
   await button('Replace backup codes').waitFor()
   await button('Back to workspace').click()
@@ -116,7 +163,7 @@ async function run() {
   await button('Sign in').waitFor()
   check(pageErrors === 0, 'Unexpected page errors')
   console.log(
-    'Registration, authenticator enrollment, backup code sign-in, MFA persistence and sign-out passed.'
+    'Registration, MFA enrollment, backup sign-in, replay rejection, TOTP, protected recovery, new password sign-in and sign-out passed.'
   )
 }
 

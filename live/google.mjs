@@ -9,8 +9,7 @@ export function googleConfig() {
   const configured = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(client() || '')
   return {
     configured,
-    workspaceOnly:
-      process.env.GOOGLE_ALLOW_PERSONAL !== 'true' || !!process.env.GOOGLE_WORKSPACE_DOMAINS?.trim(),
+    workspaceOnly: process.env.GOOGLE_ALLOW_PERSONAL !== 'true',
   }
 }
 const cookieName = () => (secure() ? '__Host-axiom_identity' : 'axiom_identity')
@@ -62,10 +61,20 @@ export async function checkedClaims(credential, nonce, clientId, keys = jwks) {
     .split(',')
     .map((s) => s.toLowerCase().trim())
     .filter(Boolean)
-  if (googleConfig().workspaceOnly)
-    check(typeof hd === 'string' && !!hd.trim(), 'Use a managed Google Workspace account.', 403)
-  if (domains.length)
-    check(domains.includes(hd.toLowerCase()), 'Your Workspace domain is not enabled for this service.', 403)
+  // A Workspace account must always pass the hosted-domain policy, even when
+  // consumer Gmail is enabled. Non-Gmail consumer Google accounts are excluded.
+  if (hd !== undefined) {
+    check(typeof hd === 'string' && !!hd.trim(), 'Invalid Google hosted domain.', 403)
+    if (domains.length)
+      check(domains.includes(hd.toLowerCase()), 'Your Workspace domain is not enabled for this service.', 403)
+  } else {
+    check(!googleConfig().workspaceOnly, 'Use a managed Google Workspace account.', 403)
+    check(
+      /^[^@\s]+@gmail\.com$/i.test(email),
+      'Use a personal Gmail or managed Google Workspace account.',
+      403
+    )
+  }
   return {
     sub,
     email,

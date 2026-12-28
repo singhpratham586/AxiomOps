@@ -21,7 +21,7 @@ const headings = {
   mfaConfirm: 'Connect your authenticator',
   mfaRefresh: 'Replace backup codes',
   mfaDisable: 'Disable MFA',
-  google: 'Link Google Workspace',
+  google: 'Link Google account',
   codes: 'Save your backup codes',
   disabled: 'MFA disabled',
 }
@@ -132,7 +132,7 @@ function Backup({ codes, username, done }) {
   )
 }
 
-export default function Security({ user, call, changePassword, close, signOut, linkGoogle }) {
+export default function Security({ user, call, changePassword, close, signOut, linkGoogle, workspaceOnly }) {
   const [step, setStep] = useState('home')
   const [error, report] = useState('')
   const [busy, wait] = useState(false)
@@ -257,11 +257,13 @@ export default function Security({ user, call, changePassword, close, signOut, l
               {(user.google || (linkGoogle && password)) && (
                 <Setting
                   icon={Building2}
-                  title="Google Workspace single sign-on"
+                  title="Google single sign-on"
                   note={
                     user.google
                       ? 'Connected as ' + user.google
-                      : 'Use your Google Workspace account to sign in to AxiomOps.'
+                      : workspaceOnly
+                        ? 'Sign in with a managed Google Workspace account.'
+                        : 'Sign in with personal Gmail or Google Workspace.'
                   }
                 >
                   {user.google ? (
@@ -271,7 +273,7 @@ export default function Security({ user, call, changePassword, close, signOut, l
                     </span>
                   ) : (
                     <button className="ax-btn" onClick={() => go('google')}>
-                      Link Google Workspace
+                      Link Google account
                     </button>
                   )}
                 </Setting>
@@ -291,8 +293,8 @@ export default function Security({ user, call, changePassword, close, signOut, l
           ) : reauthenticate ? (
             <div className="ax-form">
               <p>
-                To change MFA settings, sign out and sign back in with Google Workspace. Then return here
-                within five minutes.
+                To change MFA settings, sign out and sign back in with Google. Then return here within five
+                minutes.
               </p>
               <button className="ax-btn ax-primary" onClick={signOut}>
                 Sign out to verify identity
@@ -306,7 +308,7 @@ export default function Security({ user, call, changePassword, close, signOut, l
                 <>
                   <p>
                     {linking
-                      ? 'Verify your identity before continuing to Google. Link only a Google Workspace account you control.'
+                      ? 'Verify your identity before continuing to Google. Link only a Google account you control.'
                       : step === 'mfaDisable'
                         ? 'This removes the extra sign-in check and invalidates all MFA backup codes. Your other sessions will end.'
                         : step === 'mfaRefresh'

@@ -54,3 +54,27 @@ test('Domain allowlist uses the verified hosted domain independent of email suff
   await assert.rejects(verify({ hd: 'other.org' }), { status: 403 })
   await assert.rejects(verify({ hd: undefined }), { status: 403 })
 })
+test('Gmail is opt-in, keeps the managed allowlist and excludes other consumer emails', async () => {
+  process.env.GOOGLE_WORKSPACE_DOMAINS = 'Example.org'
+  const gmail = { hd: undefined, email: 'person@gmail.com' }
+  await assert.rejects(verify(gmail), { status: 403 })
+  process.env.GOOGLE_ALLOW_PERSONAL = 'true'
+  assert.equal(googleConfig().workspaceOnly, false)
+  assert.equal((await verify(gmail)).email, gmail.email)
+  assert.equal((await verify()).sub, profile.sub)
+  for (const changes of [
+    { ...gmail, email_verified: false },
+    { ...gmail, hd: 'unlisted.example' },
+    { ...gmail, hd: '' },
+    { ...gmail, hd: null },
+    { ...gmail, email: 'person@example.org' },
+    { ...gmail, email: 'person@othergmail.com' },
+    { ...gmail, email: 'person@gmail.com.example' },
+    { ...gmail, email: 'person@other.org@gmail.com' },
+  ])
+    await assert.rejects(verify(changes), { status: 403 })
+  delete process.env.GOOGLE_WORKSPACE_DOMAINS
+  assert.equal((await verify({ hd: 'other.org' })).sub, profile.sub)
+  assert.equal((await verify(gmail)).sub, profile.sub)
+  delete process.env.GOOGLE_ALLOW_PERSONAL
+})

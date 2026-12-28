@@ -33,7 +33,7 @@ async function read(req) {
   }
 }
 
-export function handler(hook = false) {
+export function handler(hook = false, connect = database) {
   return async function request(req, res) {
     const requestId = randomUUID()
     res.setHeader('X-Request-ID', requestId)
@@ -50,7 +50,7 @@ export function handler(hook = false) {
           403
         )
       const p = await read(req)
-      const sql = database()
+      const sql = connect()
       const ip = process.env.VERCEL
         ? String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0]
         : req.socket.remoteAddress
