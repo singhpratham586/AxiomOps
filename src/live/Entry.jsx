@@ -53,6 +53,7 @@ export default function Entry() {
     [code, save] = useState(''),
     [copied, copy] = useState(false)
   function change(next) {
+    if (next !== 'console') document.title = title[next] + ' · AxiomOps'
     fail('')
     setMode(next)
     save('')
@@ -83,6 +84,10 @@ export default function Entry() {
         data = await call('state')
       }
       setInitial(data)
+      const url = new URL(location.href)
+      url.searchParams.delete('tenant')
+      url.searchParams.set('workspace', data.workspace.id)
+      history.replaceState(null, '', url)
       change('console')
     } catch (e) {
       if (e.status === 401) {

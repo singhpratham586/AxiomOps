@@ -110,6 +110,8 @@
 }
 .pipe-readout strong {
   color: var(--fg);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .pipe-readout button {
   margin-left: auto;

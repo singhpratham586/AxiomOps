@@ -416,7 +416,7 @@ export default function Case() {
                           ' cosine similarity'
                         : 'No reliable match'}
                       <br />
-                      Similarity measures text overlap in meaning. It does not establish the cause.
+                      This score compares the meaning of the report and the guide. Verify the cause independently.
                     </p>
                   )}
                   <h3>{findings.model === 'GTE-small' ? 'Hypothesis' : 'Likely cause'}</h3>

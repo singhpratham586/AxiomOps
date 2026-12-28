@@ -69,6 +69,11 @@ try {
     await button('Submit proposal', dialog).click()
   }
   await button('Approve').waitFor({ timeout: 65000 })
+  if (ai) {
+    await page.getByText(/Matched guide · Queue backlog/).waitFor()
+    assert.equal(await page.locator('.ax-proposal-body').getByText(/GTE-small/).count(), 1)
+  }
+  assert.equal(await page.locator('.pipe-readout strong').evaluate(el => el.getClientRects().length), 1)
   await shot('proposal-live')
   await button('Approve').click()
   await button('Confirm approval', dialog).click()
