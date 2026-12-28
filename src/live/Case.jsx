@@ -201,8 +201,8 @@ function Decision({ item, mode, close }) {
         {mode === 'investigate' && (
           <>
             <p>
-              AxiomOps sends the title, severity and description below to NVIDIA Nemotron 3.5 Lightning Free
-              through Vercel AI Gateway. Review its suggestions before approving any action.
+              GTE-small on Supabase matches this English-language report to response guides and similar
+              resolved incidents in this workspace. It suggests a plan for you to review.
             </p>
             <div className="lv-preview">
               <strong>{item.title}</strong>
@@ -210,13 +210,13 @@ function Decision({ item, mode, close }) {
               {item.description || 'No description provided.'}
             </div>
             <p className="ax-amber">
-              The provider may retain inputs and responses for model improvement. Only send non-sensitive
-              information.
+              The title, description and severity are sent to the workspace’s AI service. Long reports are
+              shortened. Remove secrets and sensitive details first.
             </p>
             <p>Close this window and select Propose manually to avoid sharing data with the model.</p>
             <label className="lv-check">
               <input type="checkbox" required />
-              I’m authorized to share this incident with the AI provider.
+              I’m authorized to analyze this incident with AI.
             </label>
             <Action primary loading={busy}>
               {busy ? 'Investigating…' : 'Start investigation'}
@@ -406,9 +406,34 @@ export default function Case() {
                   {findings.model} {who(item.investigator) && ' · ' + who(item.investigator)}
                 </p>
                 <div>
-                  <h3>Likely cause</h3>
+                  {findings.model === 'GTE-small' && (
+                    <p>
+                      {findings.guide
+                        ? 'Matched guide · ' +
+                          findings.guide +
+                          ' · ' +
+                          findings.similarity +
+                          ' cosine similarity'
+                        : 'No reliable match'}
+                      <br />
+                      Similarity measures text overlap in meaning. It does not establish the cause.
+                    </p>
+                  )}
+                  <h3>{findings.model === 'GTE-small' ? 'Hypothesis' : 'Likely cause'}</h3>
                   <p className="lv-text">{findings.cause}</p>
                 </div>
+                {findings.related?.length > 0 && (
+                  <div>
+                    <h3>Similar verified cases</h3>
+                    <div className="ax-actions">
+                      {findings.related.map((id) => (
+                        <Link key={id} className="ax-link" to={'incidents/' + id}>
+                          {id} <ArrowUpRight size={14} />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {findings.evidence?.length > 0 && (
                   <div>
                     <h3>Supporting observations</h3>

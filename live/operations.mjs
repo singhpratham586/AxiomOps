@@ -113,7 +113,10 @@ async function changeCase(tx, w, user, p, workspace, ai) {
     event = 'Evidence added'
   } else if (action === 'investigate' || action === 'propose') {
     check(open.includes(body.status), 'This incident is already under review.', 409)
-    body.findings = ai || {
+    if (ai) body.embedding = ai.embedding
+    else delete body.embedding
+    delete body.reviewer
+    body.findings = ai?.findings || {
       cause: field(p.cause, 'Cause', 500),
       plan: field(p.plan, 'Plan', 1400),
       evidence: [],
@@ -166,7 +169,10 @@ export async function command(sql, user, session, p, origin) {
       check(open.includes(record.status), stale, 409)
       await limit(sql, 'analysis:' + user.id, 10, 3600)
       await limit(sql, 'workspaceAnalysis:' + w, 40, 86400)
-      ai = await investigate(record)
+      const history = await sql`select id,body->>'embedding' as embedding from ops.incidents
+        where workspace=${w} and body->>'status'='Resolved' and body ? 'embedding'
+        order by updated_at desc limit 150`
+      ai = await investigate(record, history)
     } else if (action === 'sync') {
       check(uuid(p.id), 'Invalid connector ID.')
       const [c] = await sql`select * from ops.connectors where workspace=${w} and id=${p.id}`

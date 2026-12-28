@@ -1,33 +1,27 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findings, free, model } from './ai.mjs'
+import { rank } from './ai.mjs'
+import { guides } from './guides.mjs'
+import { vectors, sourceHash } from './vectors.mjs'
+import { digest } from './db.mjs'
 import { cookie } from './auth.mjs'
 import { protect, reveal, token } from './db.mjs'
 import { randomBytes } from 'node:crypto'
 
-test('the model allowlist fails closed for a new fee or a different model', () => {
-  const pricing = { input: '0', output: '0' }
-  assert.equal(free({ id: model, pricing }), true)
-  for (const entry of [
-    { id: model },
-    { id: 'unknown', pricing },
-    { id: model, pricing: { input: '0' } },
-    { id: model, pricing: { ...pricing, input: '0.00002' } },
-    { id: model, pricing: { ...pricing, request: '1' } },
-  ])
-    assert.ok(!free(entry))
-})
-test('only literal evidence from the current incident can be cited', () => {
-  const item = { title: 'Jobs pending', description: 'Three imports are delayed.' }
-  const result = {
-    cause: 'Check worker',
-    plan: 'Review the activity log.',
-    evidence: ['Three imports', 'unknown reference'],
+test('the checked-in reference vectors match the guide library', () => {
+  assert.equal(sourceHash, digest(JSON.stringify(guides)))
+  assert.equal(guides.length, vectors.length)
+  for (const [i, v] of vectors.entries()) {
+    const input = new Float32Array(Uint8Array.from(Buffer.from(v, 'base64')).buffer)
+    const { first, matched, related } = rank(input, [{ id: 'INC-1', embedding: v }])
+    assert.equal(input.length, 384)
+    assert.equal(first.guide[0], guides[i][0])
+    assert.equal(matched, true)
+    assert.equal(related[0].id, 'INC-1')
   }
-  assert.deepEqual(findings(result, item).evidence, ['Three imports'])
-  assert.throws(() => findings({ ...result, evidence: ['invented'] }, item))
-  assert.throws(() => findings({ ...result, plan: false }, item))
 })
+test('weak vectors do not produce a diagnosis', () =>
+  assert.equal(rank(new Float32Array(384)).matched, false))
 test('credential encryption binds the repository and workspace', () => {
   process.env.AXIOM_KEY = randomBytes(32).toString('hex')
   const secret = token()

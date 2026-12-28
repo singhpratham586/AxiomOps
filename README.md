@@ -51,9 +51,9 @@ flowchart LR
   Hook[External sender] -->|Bearer| API
   API -->|Read only| Sources[GitHub and public status feeds]
   API -->|TLS and pooled transactions| PG[(Supabase PostgreSQL)]
-  API -->|Confirmed text only| GW[AI Gateway]
-  GW --> AI[NVIDIA Nemotron]
-  AI -->|Untrusted proposal| API
+  API -->|Confirmed text only| GW[Supabase Edge Function]
+  GW --> AI[GTE-small encoder]
+  AI -->|384 dimensional vector| API
   PG --> Review[Versioned approval]
   Review --> Human[Operator verifies outcome]
   Human --> API
@@ -63,7 +63,8 @@ flowchart LR
 - **Authorization.** Owners manage members, sources and policy. Operators can investigate, import, sync and review. Viewers can read the workspace. Owners add existing accounts in **Team**. The API checks membership for each workspace, including after a slow external call. A browser cannot switch its own role.
 - **Storage.** The database lives in a private PostgreSQL schema. Only the server connects with a dedicated restricted login. Row-level security allows the server role. Tenant checks are implemented by the API. The runtime role can insert and read audit rows but cannot change or delete them. GitHub tokens use authenticated encryption bound to the workspace and connector. Webhook tokens and session identifiers are stored as digests.
 - **Concurrency.** Source requests and model inference take place outside database transactions. The server locks the workspace, rechecks permissions and compares the submitted incident version before committing a proposal or decision. Stale actions return HTTP 409. The audit entry and state change commit together.
-- **AI.** [The investigation adapter](live/ai.mjs) calls NVIDIA Nemotron 3.5 Lightning Free through Vercel AI Gateway. It verifies a zero-price catalog entry before each request. There is no paid model fallback. Only the title, severity and description enter the model request. The provider may retain inputs and responses for model improvement. The model receives no tools, credentials or write access. An exact quotation is required for a proposal, but matching a quote does not prove the model’s interpretation. Review all findings.
+- **AI.** [The investigation adapter](live/ai.mjs) uses a real neural encoder, [GTE-small on Supabase](https://supabase.com/docs/guides/functions/ai-models). After confirmation it sends the English incident title, description and severity to a server-authenticated Edge Function. Long inputs use the beginning and end. A 384-dimensional vector ranks [20 operator guides](live/guides.mjs) and the latest 150 resolved, AI-indexed cases in this workspace. No paid model fallback is configured.
+- **Interpreting the result.** The top guide supplies a written hypothesis and checklist when cosine similarity reaches 0.84 and beats the next guide by 0.012. Otherwise the system reports an undetermined cause and asks for evidence. Related cases need a similarity of 0.91. These are retrieval heuristics, not calibrated probabilities. The model ranks existing guidance and does not generate new prose or execute actions. Review the concrete observations and any related case before approving.
 - **Limits.** The workspace view refreshes every 45 seconds while visible and after changes. This deployment bounds each workspace at 500 incidents and 30 connectors, and loads the latest 300 audit events. AI requests are limited to 10 per user per hour and 40 per workspace per day, subject to provider availability. Use a manual proposal when the model is unavailable.
 
 ## Run your own installation
@@ -72,7 +73,7 @@ Use Node.js 22.16 or newer, npm and a new PostgreSQL database. Keep development 
 
 1. As a database administrator create a dedicated login named `axiom_api` with a unique random password and no administrator privileges. Apply [live/schema.sql](live/schema.sql) once as the database owner. The runtime login must not own the schema.
 2. Copy [.env.example](.env.example) to `.env`. Set `DATABASE_URL` to the runtime connection string. For Supabase, use the transaction pooler on port 6543 with username `axiom_api.PROJECT_REF` and no query parameters. The driver verifies TLS using the [Supabase CA](https://supabase.com/docs/guides/platform/ssl-enforcement). Only loopback connections allow plain PostgreSQL.
-3. Set `AXIOM_KEY` to 32 random bytes encoded as 64 hexadecimal characters. Back it up securely. Replacing it without migrating encrypted credentials requires reconnecting private repositories. To enable local AI, configure a separate gateway credential in `AI_GATEWAY_API_KEY`. Vercel deployments use the project's OIDC identity by default.
+3. Set `AXIOM_KEY` to 32 random bytes encoded as 64 hexadecimal characters. Back it up securely. Replacing it without migrating encrypted credentials requires reconnecting private repositories. For model inference, generate a separate 32-byte random hex token. In [edge/index.ts](edge/index.ts) replace the verifier with the SHA-256 digest of that token string. Deploy the function as `incident-embedding` in the same Supabase project. It implements its own bearer authentication, so use the custom-auth deployment mode with gateway JWT verification off. Set `AXIOM_MODEL_URL` to its HTTPS endpoint and `AXIOM_MODEL_TOKEN` to the token on the application server. Keep both credentials outside version control. To refresh the guide index after editing the corpus, run `node --env-file=.env scripts/index-guides.mjs` and rerun tests.
 4. Build and launch.
 
 ```sh

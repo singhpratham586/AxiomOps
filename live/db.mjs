@@ -97,13 +97,13 @@ export async function snapshot(sql, user, workspaceId) {
     from ops.workspaces w join ops.members m on w.id=m.workspace where m.account=${user.id}
   ), current_ws as (
     select * from mine where (${workspaceId || null}::uuid is null or id=${workspaceId || null}::uuid)
-    order by created_at limit 1
+    order by (role='Owner') desc, created_at limit 1
   )
   select to_jsonb(w) - 'created_at' as workspace,
     (select jsonb_agg(to_jsonb(t)-'created_at' order by t.created_at) from mine t) as workspaces,
     (select jsonb_agg(jsonb_build_object('name',u.name,'id',u.id,'username',u.username,'role',m.role) order by u.username)
       from ops.members m join ops.users u on m.account=u.id where m.workspace=w.id) as members,
-    (select jsonb_agg(i.body || jsonb_build_object('id',i.id,'version',i.version,'createdAt',i.created_at,'updatedAt',i.updated_at) order by i.updated_at desc,i.id)
+    (select jsonb_agg((i.body - 'embedding') || jsonb_build_object('id',i.id,'version',i.version,'createdAt',i.created_at,'updatedAt',i.updated_at) order by i.updated_at desc,i.id)
       from ops.incidents i where i.workspace=w.id) as incidents,
     (select jsonb_agg(jsonb_build_object('id',c.id,'type',c.type,'target',c.target,'lastSync',c.last_sync,'count',c.count) order by c.target)
       from ops.connectors c where c.workspace=w.id) as connectors,
