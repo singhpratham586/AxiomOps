@@ -1,4 +1,3 @@
-import { request } from './transport'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -6,14 +5,14 @@ import {
   Menu,
   X,
   ChevronDown,
-  Play,
+  Plug,
   Activity,
   Network as SystemIcon,
   ScanSearch,
-  Workflow,
+  History,
   ShieldCheck,
   Layers,
-  Timer,
+  LockKeyhole,
 } from 'lucide-react'
 import { gsap } from 'gsap'
 import Brand from './Brand'
@@ -24,13 +23,12 @@ import './landing.css'
 import Sections from './Sections'
 
 const destination = '/app/dashboard'
-const demo = '/app/incidents/INC-1042?tenant=retail'
 const destinations = [
   ['Operations overview', '/app/dashboard', Activity],
   ['Investigation workspace', '/app/investigations', ScanSearch],
-  ['Knowledge graph', '/app/knowledge-graph', SystemIcon],
-  ['Workflow studio', '/app/workflows', Workflow],
-  ['Policy and approvals', '/app/approvals', ShieldCheck],
+  ['Data sources', '/app/connectors', SystemIcon],
+  ['Approvals', '/app/approvals', ShieldCheck],
+  ['Audit trail', '/app/audit', History],
 ]
 export function Launch({ header = false }) {
   return (
@@ -155,69 +153,31 @@ function Atmosphere() {
   )
 }
 
-function useTelemetry(reduced) {
-  const [data, set] = useState(null)
-  useEffect(() => {
-    let stop = false,
-      timer,
-      controller
-    async function poll() {
-      if (stop || document.hidden) return
-      controller?.abort()
-      controller = new AbortController()
-      try {
-        const res = await request('/api/telemetry?tenant=retail', { signal: controller.signal })
-        if (!res.ok) throw Error()
-        const result = await res.json()
-        if (!stop) set(result)
-      } catch (error) {
-        if (error.name !== 'AbortError' && !stop) set({ error: true })
-      }
-      if (!stop && !reduced) timer = setTimeout(poll, 2200)
-    }
-    function visibility() {
-      clearTimeout(timer)
-      if (!document.hidden) poll()
-    }
-    poll()
-    document.addEventListener('visibilitychange', visibility)
-    return () => {
-      stop = true
-      clearTimeout(timer)
-      controller?.abort()
-      document.removeEventListener('visibilitychange', visibility)
-    }
-  }, [reduced])
-  return data
-}
-
-function Telemetry({ data }) {
-  const { reduced } = useMotion()
-  const ok = data && !data.error
+function Capabilities() {
   return (
     <div className="telemetry">
       <div className="land-frame">
         <div className="telemetry-title">
-          <i className={ok ? 'live-light' : 'live-light wait'} />
-          <span>{data?.error ? 'Demo offline' : reduced ? 'Demo snapshot' : 'Live simulation'}</span>
+          <i className="live-light" />
+          <span>In your workspace</span>
         </div>
         <div className="metric-wrap">
           <div className="metric">
             <Layers />
             <span>
-              <strong>{ok ? data.online : '—'}</strong> Systems connected
+              <strong>Shared</strong> incident queue
             </span>
           </div>
           <div className="metric">
-            <Activity />
+            <LockKeyhole />
             <span>
-              <strong>{ok ? data.rate.toLocaleString('en-US') : '—'}</strong> Events / sec
+              <strong>Role-based</strong> access
             </span>
           </div>
           <div className="metric">
-            <Timer />
+            <History />
             <span>
-              <strong>{ok && data.online ? data.latency + ' ms' : '—'}</strong> Latency
+              <strong>Team</strong> audit trail
             </span>
           </div>
         </div>
@@ -307,7 +267,6 @@ function useCinema(parent, reduced, lowPower) {
 
 export default function Landing() {
   const { reduced, lowPower } = useMotion()
-  const data = useTelemetry(reduced)
   const page = useRef(null)
   useCinema(page, reduced, lowPower)
   useEffect(() => {
@@ -360,21 +319,21 @@ export default function Landing() {
                 </span>
               </h1>
               <p className="hero-text">
-                AxiomOps connects your enterprise systems, uncovers root causes, and resolves incidents with
-                human approval.
+                Turn GitHub issues and service alerts into incidents. Investigate with AI and review each fix
+                with your team.
               </p>
               <div className="hero-buttons">
                 <Launch />
-                <a className="action secondary-action" data-cursor="investigate" href={demo}>
-                  <Play size={15} strokeWidth={1.8} />
-                  Explore live demo
+                <a className="action secondary-action" data-cursor="investigate" href="/app/connectors">
+                  <Plug size={17} strokeWidth={1.8} />
+                  Connect a source
                 </a>
               </div>
             </div>
-            <Network data={data} />
+            <Network />
           </div>
         </section>
-        <Telemetry data={data} />
+        <Capabilities />
         <Sections />
       </main>
     </div>

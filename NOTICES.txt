@@ -1,5 +1,5 @@
 AxiomOps - Third-party notices
-Brand names and marks belong to their respective owners. The branded connectors are simulations.
+Brand names and marks belong to their respective owners. They identify compatible services.
 GSAP 3.15.1 - Copyright 2008-2026, GreenSock. All rights reserved. Subject to https://gsap.com/standard-license
 
 ----------------------------

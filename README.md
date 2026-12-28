@@ -1,132 +1,109 @@
 # AxiomOps
 
+[Website](https://axiomops.vercel.app/) · [Open your workspace](https://axiomops.vercel.app/app/dashboard) · [Connect a source](https://axiomops.vercel.app/app/connectors) · [Review approvals](https://axiomops.vercel.app/app/approvals)
+
 **Connect. Investigate. Resolve.**
 
-[Open the live demo](https://axiomops.vercel.app/) · [Investigate a paid order](https://axiomops.vercel.app/app/incidents/INC-1042?tenant=retail) · [Operations workspace](https://axiomops.vercel.app/app/dashboard) · [Service guide](server/README.md)
+AxiomOps turns incoming issues, outages and alerts into a shared incident record. An operator collects evidence and proposes a plan with or without AI. The team reviews that exact version, carries out the work and records how it verified the result.
 
-A customer paid yesterday. The storefront lists stock. The warehouse has nothing to pick. **Should an operator charge the customer again, wait for a carrier, or move the order?**
+![Animated pipeline from GitHub, service status, webhook and CSV intake through evidence, AI or human investigation, approval, manual remediation, verification and the PostgreSQL audit log.](docs/pipeline.svg)
 
-AxiomOps traces that question across five records. It ranks explanations by their supporting evidence, checks what a proposed change would cost, and waits for a human decision. The operator gets a readback of the changed order and an audit history.
+## Your first investigation
 
-This is a working portfolio demo with synthetic enterprise data. The investigation engine uses deterministic rules. No API keys, customer systems, or paid model calls are needed to try it.
+1. [Create an account](https://axiomops.vercel.app/app/dashboard) and save your one-time recovery code in a password manager. Each account starts with a private, empty workspace. Use the workspace switcher to create another team.
+2. Open **Connectors**. Select **GitHub Issues**, enter an authorized repository in `owner/repository` format, connect it, then choose **Sync now**. You can also create a case directly in **Incidents**.
+3. Open an incident. Assign an operator and use **Add evidence** to record an observation. Click any step in the live 2D pipeline to see what has happened.
+4. Choose **Propose manually**, or inspect exactly what **Investigate with AI** would send. Only share non-sensitive information you are authorized to send.
+5. In **Approvals**, compare the proposed explanation with the evidence. Reject it to request another investigation or approve the plan. **Policies** can require another operator to approve.
+6. Perform the approved work in the source system. Select **Verify resolution** and record what you checked and what changed. Find the resulting entries in the audit trail.
 
-![Animated 2D investigation pipeline. Five source records converge on an inventory mismatch. Policy and human approval gate reassignment and verification.](docs/pipeline.svg)
+An approval authorizes a plan inside AxiomOps. A human performs the fix and attests to the outcome. The connectors do not close GitHub issues, change deployments or write to customer systems.
 
-## Try the incident in two minutes
+## What arrives from each source
 
-1. Start on the [landing page](https://axiomops.vercel.app/). Drag the particle core or use its arrow keys. Select a system to inspect its connection and record count. The six orbiting systems represent the retail workspace.
-2. In **Use cases**, select **Delayed shipment** and **Start investigation**. Watch the evidence arrive. Select **Review proposal** to continue the same case in the application.
-3. Select a stage in the **Resolution pipeline** to inspect the evidence, policy or decision behind it. Select **Follow live** to resume tracking the current stage.
-4. Review the East and West stock counts. Select **Approve & execute** and confirm the simulated change. The case closes only after the engine reads back the West assignment.
-5. Open **Audit** from the timeline. Find the approval, the write and its verification under the same incident and run number. Refresh the case to check persistence.
-
-Already resolved it? Create a new **Delayed shipment** with **Standard** evidence. A private browser window starts an independent hosted demo.
-
-## Why the investigation reaches this conclusion
-
-| Source | Evidence in INC-1042 | What it changes |
+| Source | How to connect | Import behavior |
 | --- | --- | --- |
-| Shopify | ORD-8842 needs 3 units at East | Establishes the quantity and current assignment. |
-| Stripe | Payment captured | Contradicts a payment hold. A second charge would be the wrong operation. |
-| SAP ERP | 12 units listed | Explains why the order was accepted. |
-| Snowflake | East has 0 units and West has 28 | Identifies the discrepancy and a feasible alternative. |
-| FedEx | Dispatch pending | The order has yet to leave the warehouse. |
-| Salesforce | Connected, outside this investigation | The customer record is unnecessary for the stock decision. |
+| GitHub Issues | Public repository or a fine-grained token with Issues read access for the chosen repository | Each sync examines the 30 most recently updated open items, excluding pull requests. |
+| Service status | Select Cloudflare, GitHub, OpenAI or Vercel | Sync imports unresolved events from the official public feed. A healthy feed can return zero incidents. |
+| Webhook | Create a named webhook and save the displayed bearer token once | Send one JSON incident per request. Disconnecting immediately revokes that token. |
+| CSV | Upload UTF-8 with a header row | Up to 100 rows and 128 KiB. Only title is required. Include stable external IDs for repeat imports. |
 
-The best-supported explanation is **inventory mismatch**. The proposed action changes the fulfilment warehouse, leaving payment untouched. The estimated impact of $4,800 falls within the retail limit of $25,000. Policy eligibility still requires an operator's approval.
+GitHub and status feeds use operator-triggered sync. Identical source references are deduplicated. Importing again leaves the original evidence and review history intact. A new incident should have a new external ID. Disconnecting preserves imported records.
 
-### What can stop a write?
+### Webhook contract
 
-| Experiment | Expected outcome |
-| --- | --- |
-| Create an incident with conflicting stock records. | The investigation blocks. The operator can inspect the conflicting evidence. |
-| Disconnect Snowflake and investigate a fresh delayed shipment. | The missing source blocks the investigation. Reconnect and rerun it. |
-| Lower the retail impact limit below $4,800 after a proposal is ready. | The policy check denies execution. Restore the limit to continue. |
-| Switch the demo role to Analyst. | The analyst can investigate. A manager, administrator or approver must decide. |
-| Reject a proposal or request a new investigation. | The prior proposal cannot be used to execute a change. |
-| Repeat an approved command within the same history. | The unique execution key prevents another simulated write. |
+Set `AXIOM_HOOK_TOKEN` in the sending system's secret store. Keep it out of URLs, version control and logs. This is an AxiomOps JSON intake endpoint, so map vendor-specific payloads to these fields first.
 
-The [engine tests](server/engine.test.mjs) also simulate a target that silently ignores a write. A failed readback rolls back the transaction. This guarantee applies to the SQLite simulation. A remote fulfilment API would require its own idempotency key, retries and reconciliation.
+```sh
+curl --fail-with-body https://axiomops.vercel.app/api/hooks \
+  -H "Authorization: Bearer $AXIOM_HOOK_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data '{"externalId":"job-701","title":"Order import stalled","severity":"High","description":"No successful imports in 15 minutes."}'
+```
 
-## Architecture
+A first delivery returns `{"received":true,"created":true}`. Replaying the same reference on that webhook returns `created:false`. Use Low, Medium, High or Critical for severity. CSV accepts the same four property names as headers.
+
+## Where trust changes
 
 ```mermaid
 flowchart LR
-  UI["React · Three.js · GSAP"] --> T["Request transport"]
-  T -->|Hosted| F["Vercel Function"]
-  T -->|Local| N["Node HTTP"]
-  F <-->|Sealed checkpoint| B["Browser storage"]
-  F --> M["Per-request SQLite"]
-  N --> L["Local SQLite file"]
-  M --> E["Shared investigation engine"]
-  L --> E
-  E --> R["Read records and rank causes"]
-  R --> P{"Evidence and policy pass?"}
-  P -->|No| H["Block and explain"]
-  P -->|Yes| A{"Human decision"}
-  A -->|Approved| W["Write and read back"]
-  A -->|Reject or reopen| H
-  W --> V["Audit outcome"]
-  H --> V
+  UI[React workspace] -->|HttpOnly session| API[Vercel functions]
+  Hook[External sender] -->|Bearer| API
+  API -->|Read only| Sources[GitHub and public status feeds]
+  API -->|TLS and pooled transactions| PG[(Supabase PostgreSQL)]
+  API -->|Confirmed text only| GW[AI Gateway]
+  GW --> AI[NVIDIA Nemotron]
+  AI -->|Untrusted proposal| API
+  PG --> Review[Versioned approval]
+  Review --> Human[Operator verifies outcome]
+  Human --> API
 ```
 
-**Two workspaces share one engine.** Northstar Retail uses orders, inventory, payment, warehouse and shipping fixtures. Atlas Industries uses a procurement API, supplier spreadsheets, purchase orders, materials and a production plan. The [adapters](server/scenarios.mjs) normalize legacy column names and numeric strings before applying evidence rules. Each workspace has its own records, connector state, workflows and policy threshold.
+- **Identity.** Username and password accounts use salted scrypt hashes, 12-hour revocable sessions and single-use recovery codes. Password changes rotate the recovery code and revoke other sessions. Usernames are independent of email addresses. Verify the recipient's username through a trusted channel before granting access.
+- **Authorization.** Owners manage members, sources and policy. Operators can investigate, import, sync and review. Viewers can read the workspace. Owners add existing accounts in **Team**. The API checks membership for each workspace, including after a slow external call. A browser cannot switch its own role.
+- **Storage.** The database lives in a private PostgreSQL schema. Only the server connects with a dedicated restricted login. Row-level security allows the server role. Tenant checks are implemented by the API. The runtime role can insert and read audit rows but cannot change or delete them. GitHub tokens use authenticated encryption bound to the workspace and connector. Webhook tokens and session identifiers are stored as digests.
+- **Concurrency.** Source requests and model inference take place outside database transactions. The server locks the workspace, rechecks permissions and compares the submitted incident version before committing a proposal or decision. Stale actions return HTTP 409. The audit entry and state change commit together.
+- **AI.** [The investigation adapter](live/ai.mjs) calls NVIDIA Nemotron 3.5 Lightning Free through Vercel AI Gateway. It verifies a zero-price catalog entry before each request. There is no paid model fallback. Only the title, severity and description enter the model request. The provider may retain inputs and responses for model improvement. The model receives no tools, credentials or write access. An exact quotation is required for a proposal, but matching a quote does not prove the model’s interpretation. Review all findings.
+- **Limits.** The workspace view refreshes every 45 seconds while visible and after changes. This deployment bounds each workspace at 500 incidents and 30 connectors, and loads the latest 300 audit events. AI requests are limited to 10 per user per hour and 40 per workspace per day, subject to provider availability. Use a manual proposal when the model is unavailable.
 
-**A read can advance an investigation.** The engine stores the current step and start time. A poll advances the elapsed steps at 1.15-second intervals. A reload resumes the investigation. A poll cannot approve a proposal. A synthetic exception is scheduled after the first workspace read. The telemetry heartbeat is a deterministic simulation, independent of actual site latency.
+## Run your own installation
 
-**The two persistence modes serve different purposes.**
+Use Node.js 22.16 or newer, npm and a new PostgreSQL database. Keep development and production separate.
 
-- The public build invokes [one Vercel Function](api/demo.js). It restores verified rows in a fresh in-memory SQLite database for each request. A changed state returns as a compressed, authenticated AES-GCM checkpoint stored in the visitor's browser for up to 12 hours. Web Locks serialize requests across supported same-origin tabs. A fresh browser profile gets a separate simulation.
-- The local build uses a persistent SQLite file at `data/axiomops.sqlite`. It supports the same investigations and decisions through the [local HTTP API](server/README.md#http-interface). Set `AXIOM_DB=:memory:` for a disposable run.
-
-**Security boundary.** Use synthetic data only. The public checkpoint is a bearer snapshot. Someone with a copy can replay it or branch the simulation. A checkpoint can expire or be cleared, and changes do not sync across devices. Role switching is intentional for the demo. There is no verified identity, private organization membership, durable remote job queue or live connector write. Production deployments would need those controls and an authoritative server-side ledger.
-
-## Does correlating evidence help?
-
-Run `node server/evaluate.mjs` to generate a fresh report, or open the [evaluation lab](https://axiomops.vercel.app/app/evaluations). The [fixture generator](server/evaluate.mjs) emits 120 cases per domain, including alternate causes, reordered records, ambiguity and schema changes.
-
-| Approach | Retail correct | Manufacturing correct |
-| --- | ---: | ---: |
-| Default cause for the incident category | 60 / 120 | 60 / 120 |
-| Highest-ranked cause from a single record | 56 / 120 | 60 / 120 |
-| Correlated rules with abstention | **100 / 120** | **100 / 120** |
-
-The 83.3% figure includes 40 correct abstentions per domain. The other 60 correct cases have a supported diagnosis. Each domain's 20 misses came from renamed fields. A useful next experiment would test schema mapping against unseen column aliases and measure whether the engine can recover diagnoses without increasing unsupported claims.
-
-A displayed rule match is the fraction of conditions satisfied. It is not a calibrated probability. These are regression fixtures from the same scenario families as the demo. Generalization to real incidents remains unmeasured.
-
-## Run locally
-
-Use Node.js 22.16 or later and npm. From a clone of this repository run the following.
+1. As a database administrator create a dedicated login named `axiom_api` with a unique random password and no administrator privileges. Apply [live/schema.sql](live/schema.sql) once as the database owner. The runtime login must not own the schema.
+2. Copy [.env.example](.env.example) to `.env`. Set `DATABASE_URL` to the runtime connection string. For Supabase, use the transaction pooler on port 6543 with username `axiom_api.PROJECT_REF` and no query parameters. The driver verifies TLS using the [Supabase CA](https://supabase.com/docs/guides/platform/ssl-enforcement). Only loopback connections allow plain PostgreSQL.
+3. Set `AXIOM_KEY` to 32 random bytes encoded as 64 hexadecimal characters. Back it up securely. Replacing it without migrating encrypted credentials requires reconnecting private repositories. To enable local AI, configure a separate gateway credential in `AI_GATEWAY_API_KEY`. Vercel deployments use the project's OIDC identity by default.
+4. Build and launch.
 
 ```sh
 npm ci
 npm run build
-npm start
+node --env-file=.env serve.mjs
 ```
 
-Open [localhost:4173](http://127.0.0.1:4173). For live edits use `npm run dev`. On Windows, **Launch AxiomOps.cmd** opens the compiled app after the build. Optional Docker setup is available with `docker compose up --build`.
+Open [localhost](http://127.0.0.1:4173). For hot reload append `--dev` to the last command. The Windows launcher reads the same file. Docker Compose also consumes these variables. Keep local HTTP on loopback. For Vercel, import the repository, configure server-only sensitive environment variables and deploy. The [Vercel configuration](vercel.json) serves deep links and runs the API in Mumbai.
 
-### Tests
+## Verification
 
 ```sh
 npm test
-npm run test:views
+npm run build
 npx playwright install chromium
 npm run test:browser
-npm run test:workspace
-node server/evaluate.mjs --dataset
 ```
 
-Set `BROWSER_PATH` to an existing Chrome executable to skip the Chromium download. The browser suites use separate temporary databases. To check a deployed, visitor-isolated demo, set `BASE_URL` to its HTTPS origin and run `npm run test:public`. This test approves a simulated case, reloads, checks the audit entries and verifies that a second visitor sees an open case.
+Set `BROWSER_PATH` to a local Chrome executable to skip the browser download. Set `AXIOM_TEST_SOURCES=1` to include live public provider reads in the unit suite.
 
-### Deploy a separate copy on Vercel
+Two opt-in suites create actual disposable accounts and records. Use a dedicated test deployment, set `BASE_URL` to its origin, and remove the logged test accounts and their owned workspaces after verification.
 
-Import the repository as a Vite project with Node.js 24.x or newer. Configure `AXIOM_DEMO_KEY` as a sensitive server-only variable containing 32 random bytes encoded as 64 hexadecimal characters. Use a distinct value for each environment. Changing this key invalidates previous demo checkpoints. The included [Vercel configuration](vercel.json) selects hosted mode and preserves direct links under `/app`. Keep databases and secrets outside the repository.
+| Command | What it checks |
+| --- | --- |
+| `npm run test:tenant` | Two accounts, workspace isolation, role changes, independent approval, stale decisions, CSV and webhook replay, token revocation and persistence |
+| `npm run test:public` | Registration through the website, new incident, proposal, approval, verification, mobile layout and a fresh login |
+| `AXIOM_TEST_AI=1 npm run test:public` | Same browser flow with an actual provider call on a non-sensitive test incident |
 
-## Interaction design
+## Deployment scope
 
-The landing page renders the silver core with a Three.js particle shader and the application connections with SVG. GSAP handles the typography, parallax and pointer lighting. The custom pointer is limited to the landing page and can be disabled beneath the core. Touch and text entry retain native behavior. Reduced motion, keyboard navigation, a lightweight Canvas fallback and offscreen rendering limits keep the interactions optional.
+This is a working small-team incident system. It does not provide enterprise SSO, MFA, automated cross-system remediation, guaranteed uptime, or a certified compliance boundary. Before admitting regulated data, review provider retention, regional processing, backups, access controls and the hosting plan with your organization. The earlier synthetic version is preserved in [Git history](https://github.com/singhpratham586/AxiomOps/tree/ca1a12d2822cdbdb87eb6afee5654f41647109ca). Browser demo snapshots do not migrate into real accounts.
 
-[Service API, schema and threat model](server/README.md) · [Third-party notices](NOTICES.txt)
-
+[Third-party notices](NOTICES.txt)

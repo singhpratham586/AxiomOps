@@ -1,0 +1,312 @@
+.live-console {
+  .lv-investigation {
+    display: grid;
+    gap: 8px;
+    padding: var(--ax-pad);
+    border-top: 1px solid var(--ax-line);
+    overflow-wrap: anywhere;
+  }
+  .lv-investigation:hover {
+    background: var(--ax-hover);
+  }
+  .lv-investigation p {
+    max-width: 85ch;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .lv-investigation strong {
+    font-size: 16px;
+  }
+  .lv-text mark {
+    background: #c6fa731c;
+    color: #dcefb3;
+  }
+  .lv-observations .ax-link {
+    text-align: left;
+  }
+  .lv-text:focus-visible {
+    outline-offset: 5px;
+  }
+  .ax-quick kbd::before {
+    content: attr(data-shortcut);
+  }
+  .ax-live {
+    white-space: nowrap;
+  }
+  .ax-top-actions {
+    gap: 13px;
+  }
+  .ax-profile span:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+  .ax-table-row,
+  .ax-feed,
+  .ax-timeline,
+  .ax-command,
+  .ax-toast,
+  .pipe-readout,
+  .ax-form,
+  .ax-breadcrumb {
+    overflow-wrap: anywhere;
+  }
+  .ax-page-head > div:first-child {
+    min-width: 0;
+  }
+  .ax-rows dd {
+    max-width: 72%;
+  }
+  .ax-status.ax-gray {
+    color: #c6cdd1;
+  }
+  .ax-breadcrumb {
+    min-width: 0;
+  }
+  .ax-breadcrumb strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lv-table :is(.ax-table-head, .ax-table-row) {
+    grid-template-columns: minmax(0, 1fr) 80px 144px minmax(90px, 0.35fr) 94px;
+  }
+  .lv-copy p {
+    margin: 6px 0 18px;
+  }
+  .lv-copy p:last-child {
+    margin-bottom: 0;
+  }
+  .lv-welcome {
+    background:
+      radial-gradient(ellipse at 97% 40%, #c6fa7311, transparent 48%),
+      radial-gradient(#36393b 0.5px, transparent 0.9px) calc(100% + 6px) 3px / 14px 14px,
+      var(--ax-panel);
+    position: relative;
+    isolation: isolate;
+  }
+  .lv-welcome::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, var(--ax-panel) 35%, #121416e0 55%, transparent);
+  }
+  .lv-welcome h2 {
+    font-size: clamp(19px, 2vw, 26px);
+    letter-spacing: -0.04em;
+    margin-top: 14px;
+  }
+  .lv-welcome .ax-eyebrow {
+    color: var(--ax-accent);
+  }
+  .lv-welcome p {
+    max-width: 63ch;
+    font-size: 14px;
+  }
+  .lv-welcome .ax-actions {
+    margin-top: 22px;
+    gap: 12px;
+  }
+  .lv-bars {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(3px, 0.75vw, 10px);
+    padding: 6px var(--ax-pad) 17px;
+    height: 195px;
+  }
+  .lv-bars > div {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr 24px;
+  }
+  .lv-bars > div > div {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    border-bottom: 1px solid #34393a;
+    background: repeating-linear-gradient(
+      to top,
+      transparent 0,
+      transparent calc(33.333% - 1px),
+      #ffffff0a calc(33.333% - 1px),
+      #ffffff0a 33.333%
+    );
+  }
+  .lv-bars i {
+    background: linear-gradient(to bottom, #bce975, #739d46);
+    display: block;
+    max-width: 42px;
+    width: 85%;
+    border-radius: 4px 4px 0 0;
+    position: relative;
+    min-height: 1px;
+  }
+  .lv-bars i code,
+  .lv-bars small {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    white-space: nowrap;
+  }
+  .lv-bars i code {
+    bottom: calc(100% + 4px);
+    font-size: 11px;
+  }
+  .lv-bars > div:hover i {
+    background: var(--ax-accent);
+  }
+  .lv-bars small {
+    font-size: 11px;
+  }
+  .lv-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    border-top: 1px solid var(--ax-soft);
+    padding: 16px var(--ax-pad);
+    font-size: 13px;
+  }
+  .lv-row div:nth-child(2) {
+    flex: 1 0 min(100%, 135px);
+    overflow-wrap: anywhere;
+  }
+  .lv-row small {
+    margin-top: 3px;
+  }
+  .lv-source-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 1px;
+    background: var(--ax-line);
+    border-top: 1px solid var(--ax-line);
+  }
+  .lv-source {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: var(--ax-pad);
+    background: var(--ax-panel);
+  }
+  .lv-source:not(:disabled):hover {
+    background: var(--ax-hover);
+  }
+  .lv-source strong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .lv-source strong svg {
+    color: var(--ax-muted);
+  }
+  .lv-source p {
+    font-size: 13px;
+  }
+  .lv-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  h3 + .lv-text {
+    margin-top: 6px;
+  }
+  .lv-preview {
+    display: block;
+    margin: 0;
+    font: 400 13px/1.6 var(--sans);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 190px;
+    overflow-y: auto;
+    background: var(--ax-bg);
+    border: 1px solid var(--ax-line);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .lv-preview small {
+    margin: 4px 0 10px;
+  }
+  pre.lv-preview {
+    font: 400 12px/1.5 var(--mono);
+  }
+  .ax-form label.lv-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--ax-main);
+  }
+  .lv-check input[type='checkbox'] {
+    margin: 2px 0 0;
+    flex-shrink: 0;
+  }
+  .lv-observations {
+    display: grid;
+    gap: 6px;
+    padding: 8px 0 0 20px;
+    color: var(--ax-secondary);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .lv-error {
+    border-color: #592e30;
+    max-width: min(560px, calc(100vw - 30px));
+  }
+}
+@media (max-width: 830px) {
+  .live-console .lv-table :is(.ax-table-head, .ax-table-row) {
+    grid-template-columns: minmax(0, 1fr) 80px 140px 96px;
+  }
+  .live-console .lv-table .ax-table-head span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 690px) {
+  .live-console {
+    .lv-table .ax-table-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .lv-table .ax-table-row > span:nth-child(4) {
+      grid-column: 1/-1;
+    }
+    .ax-top-actions {
+      gap: 5px;
+    }
+    .ax-form :is(input:not([type='checkbox']), textarea, select) {
+      font-size: 16px;
+    }
+    .lv-row {
+      gap: 12px;
+    }
+    .lv-row .ax-actions {
+      flex-wrap: wrap;
+    }
+    .lv-source {
+      grid-template-columns: auto 1fr;
+      gap: 4px 14px;
+    }
+    .lv-source strong {
+      margin-top: 0;
+    }
+    .lv-source .ax-invest-icon {
+      display: grid;
+      grid-row: span 2;
+    }
+    .lv-bars {
+      padding-inline: 22px;
+    }
+    .lv-bars small {
+      font-size: 10px;
+    }
+  }
+}
+@media (max-width: 380px) {
+  .live-console .ax-top .ax-live {
+    display: none;
+  }
+}

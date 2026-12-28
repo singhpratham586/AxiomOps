@@ -442,31 +442,8 @@
 .case-actions .line-link:hover {
   color: var(--lime);
 }
-.waiting,
 .case-progress {
   margin-top: 28px;
-}
-.waiting > span {
-  font-size: 13px;
-  color: var(--secondary);
-}
-.waiting > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-.waiting > div span {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  font: 12px var(--mono);
-  background: #0b0c0e;
-  padding: 7px 10px;
-  border-radius: 6px;
-  color: #bbc0c5;
-}
-.case-progress {
   font-size: 14px;
 }
 .case-progress > div:first-child {
@@ -528,16 +505,14 @@
 .proposal strong {
   font-weight: 500;
 }
+.proposal svg {
+  flex: none;
+}
 .proposal span {
   color: var(--fg);
   display: block;
-}
-.case-error {
-  color: #fdac82;
-  padding: 14px 0;
-}
-.case-error button {
-  text-decoration: underline;
+  margin-top: 6px;
+  line-height: 1.55;
 }
 .integrations {
   grid-template-columns: 1fr 1.16fr;
@@ -752,9 +727,6 @@
   }
   .case-actions .action {
     padding: 0 14px;
-  }
-  .waiting > div span {
-    font-size: 11px;
   }
   .case-progress li {
     grid-template-columns: 15px auto;

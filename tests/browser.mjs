@@ -1,34 +1,18 @@
-// Test against the compiled assets and a disposable SQLite database.
+// The public landing must load from static assets without a database, secrets or a user session.
 import { chromium } from 'playwright'
-import { once } from 'node:events'
-import { spawn } from 'node:child_process'
-import { createServer } from 'node:net'
+import { preview } from 'vite'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 
 const host = '127.0.0.1'
-const listener = createServer().listen(0, host)
-await once(listener, 'listening')
-const { port } = listener.address()
-listener.close()
-await once(listener, 'close')
-const origin = 'http://' + host + ':' + port
-const child = spawn(process.execPath, ['serve.mjs'], {
-  cwd: fileURLToPath(new URL('../', import.meta.url)),
-  env: { ...process.env, HOST: host, PORT: String(port), AXIOM_DB: ':memory:' },
-  stdio: ['ignore', 'pipe', 'inherit'],
-  windowsHide: true,
+const server = await preview({
+  build: { outDir: process.env.AXIOM_DIST || 'dist' },
+  preview: { host, port: 0, open: false },
 })
+const origin = 'http://' + host + ':' + server.httpServer.address().port
 const errors = []
 let browser
 try {
-  await new Promise((resolve, reject) => {
-    child.once('error', reject)
-    child.once('exit', (n) => reject(new Error('Unexpected server exit ' + n)))
-    child.stdout.on('data', (buf) => {
-      if (buf.toString().includes(origin)) resolve()
-    })
-  })
   browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || undefined })
   const visit = async (options = {}, script) => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options })
@@ -38,8 +22,11 @@ try {
       if (m.type() === 'error') errors.push(m.text())
     })
     if (script) await page.addInitScript(script)
+    page.on('request', (req) => {
+      if (new URL(req.url()).pathname.startsWith('/api/')) errors.push('Unexpected landing API request')
+    })
     await page.goto(origin)
-    await page.waitForSelector('.node-state.Connected')
+    await page.waitForSelector('.system-node')
     await page.waitForSelector('.particle-core canvas')
     return page
   }
@@ -58,13 +45,15 @@ try {
   await drag.focus()
   await page.keyboard.press('ArrowLeft')
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-ax-pointer'))
-  const sap = button('Inspect SAP ERP connection')
-  await sap.hover()
+  const github = button('Inspect GitHub connection')
+  await github.hover()
   if (hasMouse) await page.waitForSelector('.ax-pointer[data-mode=node] .ax-ring')
-  await sap.click()
-  await page.getByText('Simulated connector').waitFor()
+  await github.click()
+  const popover = page.getByRole('region', { name: 'GitHub connection' })
+  await popover.getByText(/Sync open issues/).waitFor()
+  assert.equal(await popover.getByRole('link').getAttribute('href'), '/app/connectors')
   await page.keyboard.press('Escape')
-  assert.equal(await sap.getAttribute('aria-expanded'), 'false')
+  assert.equal(await github.getAttribute('aria-expanded'), 'false')
   if (hasMouse) {
     await button('Motion and cursor settings').click()
     const toggle = page.getByRole('switch', { name: 'Custom cursor' })
@@ -101,24 +90,28 @@ try {
   await page.getByRole('button', { name: /Investigate the evidence/ }).click()
   assert.equal(await page.locator('.plate-1.illuminated').count(), 1)
   await page.locator('#integrations button').first().click()
-  await page.locator('#system-inventory').waitFor()
+  await page.locator('#system-github').waitFor()
   console.log('Network, display settings, keyboard rotation, architecture and integration controls passed.')
-  await button('Supplier delay').click()
-  await page.getByText('Inbound parts missed delivery', { exact: true }).waitFor()
-  await button('Duplicate payment').click()
-  await page.getByText('Duplicate payment record', { exact: true }).waitFor()
-  await button('Delayed shipment').click()
-  await button('Start investigation').click()
-  await page.getByRole('progressbar').waitFor()
-  const link = page.getByRole('link', { name: 'Review proposal' })
-  await link.waitFor({ timeout: 17000 })
-  assert.equal(await page.locator('.case-progress li').count(), 5)
-  await link.click()
-  await button('Approve & execute').waitFor()
-  assert.match(page.url(), /incidents\/INC-1042/)
-  assert.equal(await page.locator('.ax-pointer').count(), 0)
+  await button('Missing stock').click()
+  await page.getByText('New arrivals are missing from stock', { exact: true }).waitFor()
+  await button('API timeouts').click()
+  await page.getByText('Checkout requests are timing out', { exact: true }).waitFor()
+  await button('Failed release').click()
+  await button('See proposed plan').click()
+  await page.getByText('For human review', { exact: true }).waitFor()
+  await button('See outcome').click()
+  await page.getByText('Verification note', { exact: true }).waitFor()
+  await button('Start over').click()
+  assert.equal(await page.locator('.case-progress li').count(), 2)
+  const links = await page
+    .locator('a[href^="/app/"]')
+    .evaluateAll((list) => list.map((a) => a.getAttribute('href')))
+  assert.ok(
+    links.includes('/app/dashboard') && links.includes('/app/connectors') && links.includes('/app/incidents')
+  )
+  assert.ok(links.every((href) => !href.includes('tenant=') && !href.includes('INC-')))
   await page.close()
-  console.log('Live preview and pending proposal handoff passed.')
+  console.log('Illustrative cases and workspace links passed without app API requests.')
   const phone = await visit({
     viewport: { width: 375, height: 812 },
     isMobile: true,
@@ -166,6 +159,6 @@ try {
     'Mobile layouts, touch, reduced motion, low-power mode, WebGL fallback and landing axe checks passed.'
   )
 } finally {
-  child.kill()
   await browser?.close()
+  await server.close()
 }

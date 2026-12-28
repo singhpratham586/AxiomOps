@@ -3,7 +3,8 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
-import { handleApi } from './server/api.mjs'
+import ops from './api/ops.js'
+import hooks from './api/hooks.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 process.chdir(root)
@@ -37,21 +38,9 @@ server.on('request', async (req, res) => {
     res.setHeader('Referrer-Policy', 'same-origin')
     res.setHeader('X-Frame-Options', 'DENY')
     const url = new URL(req.url, 'http://localhost')
-    if (url.pathname.startsWith('/api/')) {
-      if (url.pathname === '/api/demo' && process.env.AXIOM_HOSTED === '1') {
-        const { default: demo } = await import('./api/demo.js')
-        return await demo(req, res)
-      }
-      res.setHeader('Cache-Control', 'no-store')
-      if (
-        req.headers['sec-fetch-site'] === 'cross-site' ||
-        (req.method !== 'GET' && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
-      ) {
-        res.writeHead(403, { 'Content-Type': 'application/json' }).end('{"error":"Request origin mismatch"}')
-        return
-      }
-      return await handleApi(req, res)
-    }
+    if (url.pathname === '/api/ops') return ops(req, res)
+    if (url.pathname === '/api/hooks') return hooks(req, res)
+    if (url.pathname.startsWith('/api/')) return res.writeHead(404).end()
     if (vite) return vite.middlewares(req, res)
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end()
     const name = decodeURIComponent(url.pathname)

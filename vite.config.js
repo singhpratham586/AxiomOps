@@ -3,9 +3,19 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  define: { __AXIOM_HOSTED__: JSON.stringify(process.env.AXIOM_HOSTED === '1') },
   server: {
-    fs: { deny: ['.env*', '**/.git/**', '**/data/**', '**/*.sqlite*', '**/server/**', '**/*.pem'] },
+    fs: {
+      deny: [
+        '.env*',
+        '**/.git/**',
+        '**/data/**',
+        '**/*.sqlite*',
+        '**/live/**/schema.sql',
+        '**/*.pem',
+        'live/*',
+        'api/*',
+      ],
+    },
   },
   build: {
     target: 'es2022',

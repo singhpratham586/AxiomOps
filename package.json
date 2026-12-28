@@ -1,6 +1,6 @@
 {
   "name": "axiomops",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,17 +11,18 @@
     "build": "vite build",
     "start": "node serve.mjs",
     "preview": "node serve.mjs",
-    "test": "node --test server/*.test.mjs",
-    "test:views": "node server/views.check.mjs",
-    "test:workspace": "node tests/workspace.cjs",
+    "test": "node --test live/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
-    "test:public": "node tests/public.mjs"
+    "test:public": "node tests/live.mjs",
+    "test:tenant": "node tests/tenant.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.5",
     "@fontsource-variable/geist-mono": "^5.2.5",
+    "@vercel/oidc": "6.0.8",
     "gsap": "^3.13.0",
     "lucide-react": "^0.544.0",
+    "postgres": "4.4.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "simple-icons": "^15.22.0",

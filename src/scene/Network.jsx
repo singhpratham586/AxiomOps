@@ -1,87 +1,98 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, X, Orbit, Pause, Play, Settings2, MousePointer2, Check, Rotate3d } from 'lucide-react'
-import sap from 'simple-icons/icons/sap.svg?raw'
-import stripe from 'simple-icons/icons/stripe.svg?raw'
-import shopify from 'simple-icons/icons/shopify.svg?raw'
-import fedex from 'simple-icons/icons/fedex.svg?raw'
-import salesforce from 'simple-icons/icons/salesforce.svg?raw'
-import snowflake from 'simple-icons/icons/snowflake.svg?raw'
+import {
+  ArrowUpRight,
+  X,
+  Orbit,
+  Pause,
+  Play,
+  Settings2,
+  MousePointer2,
+  FileSpreadsheet,
+  Webhook,
+  Rotate3d,
+} from 'lucide-react'
+import github from 'simple-icons/icons/github.svg?raw'
+import cloudflare from 'simple-icons/icons/cloudflare.svg?raw'
+import vercel from 'simple-icons/icons/vercel.svg?raw'
+import openai from 'simple-icons/icons/openai.svg?raw'
 import ParticleCore from './ParticleCore'
 import { useMotion } from '../motion/useMotion'
 import './scene.css'
 
 export const systems = [
   {
-    id: 'inventory',
-    name: 'SAP ERP',
-    mark: sap,
+    id: 'github',
+    name: 'GitHub',
+    mark: github,
     x: 158,
     y: 164,
-    label: 'Inventory',
-    size: 56,
-    info: 'Compares listed stock with physical counts before routing a new order.',
+    label: 'Issues & status',
+    size: 50,
+    info: 'Sync open issues from a repository, or follow GitHub’s own service incidents. Private repositories require a read token.',
   },
   {
-    id: 'crm',
-    name: 'Salesforce',
-    mark: salesforce,
+    id: 'cloudflare',
+    name: 'Cloudflare',
+    mark: cloudflare,
     x: 543,
     y: 98,
-    label: 'Customer records',
+    label: 'Service status',
     size: 59,
-    info: 'Links customer reports to the orders and accounts behind each case.',
+    info: 'Sync unresolved incidents from Cloudflare’s public status feed to investigate disruptions affecting your traffic.',
   },
   {
-    id: 'payments',
-    name: 'Stripe',
-    mark: stripe,
+    id: 'webhook',
+    name: 'Webhook',
+    Icon: Webhook,
     x: 712,
     y: 320,
-    label: 'Payments',
-    size: 42,
-    info: 'Checks whether a payment was captured, held, or recorded twice.',
+    label: 'Inbound alerts',
+    size: 51,
+    info: 'Send JSON alerts from your monitoring tools to a workspace endpoint. Each webhook has its own bearer token.',
   },
   {
-    id: 'warehouse',
-    name: 'Snowflake',
-    mark: snowflake,
+    id: 'openai',
+    name: 'OpenAI',
+    mark: openai,
     x: 590,
     y: 568,
-    label: 'Warehouse',
-    size: 48,
-    info: 'Retrieves warehouse stock to check whether another location can fulfil an order.',
+    label: 'Service status',
+    size: 50,
+    info: 'Sync unresolved incidents from OpenAI’s public status page to check for service disruptions affecting your applications.',
   },
   {
-    id: 'orders',
-    name: 'Shopify',
-    mark: shopify,
+    id: 'csv',
+    name: 'CSV',
+    Icon: FileSpreadsheet,
     x: 245,
     y: 611,
-    label: 'Orders',
-    size: 43,
-    info: 'Reads order lines and fulfilment assignments. Changes require approval.',
+    label: 'File import',
+    size: 47,
+    info: 'Import incident titles, descriptions, severities and external IDs from a CSV file. Only the title column is required.',
   },
   {
-    id: 'shipping',
-    name: 'FedEx',
-    mark: fedex,
+    id: 'vercel',
+    name: 'Vercel',
+    mark: vercel,
     x: 89,
     y: 401,
-    label: 'Shipping',
-    size: 60,
-    info: 'Checks the latest dispatch record against the promised shipping date.',
+    label: 'Service status',
+    size: 48,
+    info: 'Sync unresolved incidents from Vercel’s public status feed to check for problems with deployments or hosting.',
   },
 ]
 
 export function LogoMark({ system }) {
-  return (
-    <span
-      className="node-logo"
-      style={{ width: system.size + '%' }}
-      aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: system.mark }}
-    />
-  )
+  const { Icon, size, mark } = system
+  const props = { className: 'node-logo', style: { width: size + '%' }, 'aria-hidden': true }
+  if (Icon)
+    return (
+      <span {...props}>
+        <Icon size="100%" strokeWidth={1.8} />
+      </span>
+    )
+  // Only bundled SVG artwork from Simple Icons reaches this branch.
+  return <span {...props} dangerouslySetInnerHTML={{ __html: mark }} />
 }
 
 const arcs = [
@@ -97,7 +108,7 @@ const flows = [
   'M245 611Q180 518 292 458',
   'M89 401Q174 412 231 344',
 ]
-function OrbitLines({ connectors, hovered }) {
+function OrbitLines({ hovered }) {
   return (
     <svg className="orbit-lines" viewBox="0 0 800 720" fill="none" aria-hidden="true">
       <ellipse cx="400" cy="360" rx="313" ry="313" stroke="#eaf0ff" opacity=".16" strokeDasharray="1 6" />
@@ -114,7 +125,6 @@ function OrbitLines({ connectors, hovered }) {
       {flows.map((d, i) => {
         const id = systems[i].id,
           active = hovered === id
-        if (connectors?.find((n) => n.id === id)?.status === 'Offline') return null
         return (
           <g
             key={id}
@@ -227,7 +237,7 @@ function CoreControls() {
   )
 }
 
-export default function Network({ data }) {
+export default function Network() {
   const stage = useRef(null),
     aim = useRef({ x: -4, y: 0, rx: 0, ry: 0 }),
     drag = useRef(null)
@@ -274,7 +284,6 @@ export default function Network({ data }) {
       window.removeEventListener('keydown', esc)
     }
   }, [selection])
-  const connector = data?.connectors?.find((n) => n.id === selection?.id)
   return (
     <div className="network-display">
       <div
@@ -286,7 +295,7 @@ export default function Network({ data }) {
         }}
       >
         <ParticleCore stage={stage} aim={aim} />
-        <OrbitLines connectors={data?.connectors} hovered={hover || selection?.id} />
+        <OrbitLines hovered={hover || selection?.id} />
         <div
           className="rotator"
           data-cursor="drag"
@@ -305,7 +314,6 @@ export default function Network({ data }) {
         />
         {systems.map((system) => {
           const { id, name, x, y } = system
-          const state = data?.connectors?.find((c) => c.id === id)?.status
           return (
             <button
               key={id}
@@ -324,7 +332,7 @@ export default function Network({ data }) {
               onBlur={() => setHover(null)}
             >
               <LogoMark system={system} />
-              <i className={'node-state ' + (state || '')} />
+              <i className="node-state" aria-hidden="true" />
               <span className="node-caption">{name}</span>
             </button>
           )
@@ -339,14 +347,10 @@ export default function Network({ data }) {
             <button className="close-node" aria-label="Close system details" onClick={close} autoFocus>
               <X size={17} />
             </button>
-            <small>Simulated connector</small>
+            <small>{selection.label}</small>
             <h3>{selection.name}</h3>
             <p>{selection.info}</p>
-            <div>
-              {connector?.status === 'Connected' && <Check size={14} />} {connector?.status || 'Unavailable'}
-              <span>{connector ? connector.records + ' records' : ''}</span>
-            </div>
-            <a href="/app/connectors?tenant=retail">
+            <a href="/app/connectors">
               Open connectors <ArrowUpRight size={15} />
             </a>
           </div>

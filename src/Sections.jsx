@@ -1,22 +1,20 @@
-import { request } from './transport'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
   ArrowUp,
   Plus,
   Minus,
-  ScanSearch,
   ShieldCheck,
   Layers,
   Check,
   AlertCircle,
-  Truck,
-  CreditCard,
-  Factory,
+  GitPullRequest,
+  Webhook,
+  FileSpreadsheet,
   Database,
   ChevronRight,
-  CircleDashed,
+  RotateCcw,
 } from 'lucide-react'
 import Brand from './Brand'
 import { useMotion } from './motion/useMotion'
@@ -26,19 +24,19 @@ import './sections.css'
 const phases = [
   {
     title: 'Connect your systems',
-    text: 'A paid order can sit unshipped when the warehouse and storefront disagree on stock. Connectors bring both records into one timeline, alongside payments and shipping updates.',
+    text: 'Sync GitHub issues and service status feeds, import a CSV, or send alerts through an authenticated webhook. Assign each incident to a teammate.',
     to: '/app/connectors',
     link: 'Inspect connectors',
   },
   {
     title: 'Investigate the evidence',
-    text: 'The investigation engine checks each explanation against the source records. Missing or conflicting evidence stops the workflow before it can propose a change.',
+    text: 'Add your observations to the incident. When you request an investigation, AI uses the title and description to suggest a cause and a plan for your team to review.',
     to: '/app/investigations',
     link: 'View investigations',
   },
   {
     title: 'Approve and verify',
-    text: 'A manager reviews the evidence and the proposed action. AxiomOps checks policy again, applies the approved change once, verifies the outcome and logs the result.',
+    text: 'Require a second person to approve the plan. Your team applies the fix, checks the result and records the outcome in AxiomOps. The audit trail keeps each decision.',
     to: '/app/approvals',
     link: 'Review approvals',
   },
@@ -184,161 +182,101 @@ function Architecture() {
 }
 
 const cases = [
-  { tenant: 'retail', id: 'INC-1042', name: 'Delayed shipment', icon: Truck },
-  { tenant: 'retail', id: 'INC-1040', name: 'Duplicate payment', icon: CreditCard },
-  { tenant: 'manufacturing', id: 'INC-2042', name: 'Supplier delay', icon: Factory },
+  {
+    name: 'Failed release',
+    icon: GitPullRequest,
+    source: 'GitHub issue',
+    title: 'Sign-in broke after a release',
+    description: 'The new version sends users back to the sign-in page after they enter a valid password.',
+    evidence: [
+      ['Issue report', 'The loop started after the latest release.'],
+      ['Team note', 'Only the new build drops the session cookie.'],
+    ],
+    plan: 'Compare cookie settings across builds. If the regression is confirmed, roll back the release.',
+    outcome:
+      'After a reviewer approved the rollback, the team restored the old build and confirmed that sessions survived a refresh.',
+  },
+  {
+    name: 'API timeouts',
+    icon: Webhook,
+    source: 'Webhook alert',
+    title: 'Checkout requests are timing out',
+    description: 'A monitor flagged a spike in timeouts. Customers can still browse the catalog.',
+    evidence: [
+      ['Alert payload', 'Only checkout calls exceed ten seconds.'],
+      ['Team note', 'The checkout worker pool has no idle slots.'],
+    ],
+    plan: 'Check for stalled workers. Drain and restart affected instances one at a time, watching the queue.',
+    outcome:
+      'The on-call engineer restarted two stalled workers after approval and verified that test orders completed within the normal time.',
+  },
+  {
+    name: 'Missing stock',
+    icon: FileSpreadsheet,
+    source: 'CSV import',
+    title: 'New arrivals are missing from stock',
+    description: 'An inventory exception report lists three products with deliveries but no available units.',
+    evidence: [
+      ['Report row', 'All three deliveries came from one supplier.'],
+      ['Team note', 'The latest file changed the quantity column name.'],
+    ],
+    plan: 'Update the column mapping. Preview the corrected quantities and check for duplicate deliveries before importing.',
+    outcome:
+      'A second operator reviewed the corrected file. The team reran the import and matched all three counts to the delivery receipts.',
+  },
 ]
 
-function Investigation({ entry }) {
-  const { tenant, id } = entry
-  const [item, setItem] = useState(null),
-    [error, setError] = useState(''),
-    [busy, setBusy] = useState(false)
-  const [retry, refresh] = useState(0)
-  const active = item?.status === 'Investigating'
-  const [visible, show] = useState(false)
-  const view = useRef(null)
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => show(entries[0].isIntersecting), {
-      rootMargin: '240px 0px',
-    })
-    observer.observe(view.current)
-    return () => observer.disconnect()
-  }, [])
-  useEffect(() => {
-    if (!visible) return
-    const control = new AbortController()
-    let timer
-    async function read() {
-      if (document.hidden) {
-        timer = setTimeout(read, 1250)
-        return
-      }
-      try {
-        const response = await request('/api/state?tenant=' + tenant, { signal: control.signal })
-        if (!response.ok) throw Error('Could not retrieve the incident.')
-        const incident = (await response.json()).incidents.find((i) => i.id === id)
-        if (!incident) throw Error('Incident unavailable.')
-        setItem(incident)
-        if (incident.status === 'Investigating') timer = setTimeout(read, 970)
-      } catch (e) {
-        if (!control.signal.aborted) setError('Could not load the simulation. Check the local server.')
-      }
-    }
-    read()
-    return () => {
-      control.abort()
-      clearTimeout(timer)
-    }
-  }, [tenant, id, retry, visible])
-
-  async function investigate() {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      const response = await request('/api/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'investigate', tenant, id }),
-      })
-      const result = await response.json()
-      if (!response.ok) throw Error(result.error || 'The case changed. Refresh and try again.')
-      setItem(result.incidents.find((i) => i.id === id))
-      refresh((n) => n + 1)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  const start = item && ['Open', 'Rejected', 'Blocked'].includes(item.status)
-  const to = '/app/incidents/' + id + '?tenant=' + tenant
+function Walkthrough({ entry }) {
+  const [step, setStep] = useState(0)
+  const stage = ['Evidence', 'Proposed plan', 'Outcome'][step]
   return (
-    <div className="case-detail pop-in" ref={view}>
+    <div className="case-detail pop-in">
       <div className="case-header">
         <span>
-          <AlertCircle size={16} />
-          {id}
+          <AlertCircle size={16} /> EXAMPLE
         </span>
-        <small>{tenant === 'retail' ? 'Retail' : 'Manufacturing'}</small>
-        <span className={active ? 'running' : ''}>{item?.status || '…'}</span>
+        <small>{entry.source}</small>
+        <span className="running">{stage}</span>
       </div>
-      <h3>{item?.title || entry.name}</h3>
-      <p>{item?.description}</p>
-      {error && (
-        <div className="case-error" role="alert">
-          {error}{' '}
-          <button
-            onClick={() => {
-              setError('')
-              refresh((n) => n + 1)
-            }}
-          >
-            Refresh
-          </button>
+      <h3>{entry.title}</h3>
+      <p>{entry.description}</p>
+      <div className="case-progress" aria-live="polite" aria-atomic="true">
+        <div>
+          Walkthrough
+          <span>0{step + 1} / 03</span>
         </div>
-      )}
-      {!error && item && (
-        <>
-          {active || item.evidence.length > 0 ? (
-            <div className="case-progress">
-              <div role="status">
-                {item.step}
-                <span>{item.progress}%</span>
-              </div>
-              <progress value={item.progress} max="100" aria-label="Investigation progress" />
-              <ul>
-                {item.evidence.map((e) => (
-                  <li key={e.id}>
-                    <Check size={14} />
-                    <b>{e.source}</b>
-                    <span>{e.detail}</span>
-                  </li>
-                ))}
-              </ul>
-              {item.action && (
-                <div className="proposal">
-                  <ShieldCheck size={19} />
-                  <div>
-                    <strong>{item.hypotheses[0]?.title}</strong>
-                    <span>{item.action.title}</span>
-                  </div>
-                </div>
-              )}
+        <progress value={step + 1} max="3" aria-label="Walkthrough progress" />
+        {step === 0 ? (
+          <ul>
+            {entry.evidence.map(([label, detail]) => (
+              <li key={label}>
+                <Check size={14} />
+                <b>{label}</b>
+                <span>{detail}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="proposal pop-in" key={step}>
+            <ShieldCheck size={19} />
+            <div>
+              <strong>{step === 1 ? 'For human review' : 'Verification note'}</strong>
+              <span>{step === 1 ? entry.plan : entry.outcome}</span>
             </div>
-          ) : (
-            <div className="waiting">
-              <span>Records to check</span>
-              <div>
-                {item.entities
-                  .filter((n) => n.id.startsWith('R-'))
-                  .map((n) => (
-                    <span key={n.id}>
-                      <CircleDashed size={13} />
-                      {n.label}
-                    </span>
-                  ))}
-              </div>
-            </div>
-          )}
-        </>
-      )}
-      <div className="case-actions">
-        {start && (
-          <button
-            data-cursor="investigate"
-            className="action primary-action"
-            disabled={busy}
-            onClick={investigate}
-          >
-            <ScanSearch size={17} />
-            {busy ? 'Starting…' : item.status === 'Open' ? 'Start investigation' : 'Run again'}
-          </button>
+          </div>
         )}
-        <a className="line-link" href={to}>
-          {item?.status === 'Awaiting approval' ? 'Review proposal' : 'Open incident'}{' '}
-          <ArrowUpRight size={15} />
+      </div>
+      <div className="case-actions">
+        <button
+          data-cursor="investigate"
+          className="action primary-action"
+          onClick={() => setStep((step + 1) % 3)}
+        >
+          {['See proposed plan', 'See outcome', 'Start over'][step]}
+          {step === 2 ? <RotateCcw size={16} /> : <ArrowRight size={16} />}
+        </button>
+        <a className="line-link" href="/app/incidents">
+          Open incidents <ArrowUpRight size={15} />
         </a>
       </div>
     </div>
@@ -359,8 +297,7 @@ function Cases() {
         <div className="case-layout" data-appear="">
           <div className="case-options">
             <p>
-              Choose a simulated incident. Run the investigation here, then open the workspace to review the
-              proposed action.
+              Choose an example. Trace the clues behind a proposed fix and see how a team verifies the result.
             </p>
             <div className="case-picker">
               {cases.map(({ name, icon: Icon }, i) => (
@@ -373,10 +310,10 @@ function Cases() {
             </div>
             <span className="case-note">
               <i className="live-light" />
-              Rule-based demo
+              Illustrative cases
             </span>
           </div>
-          <Investigation entry={cases[index]} key={index} />
+          <Walkthrough entry={cases[index]} key={index} />
         </div>
       </div>
     </section>
@@ -397,8 +334,8 @@ function Integrations() {
           your systems<span>.</span>
         </h2>
         <p data-appear="">
-          Explore six simulated retail connectors. Switch to the manufacturing workspace to investigate
-          supplier records and purchase orders.
+          Choose a source to see what it brings into your incident queue. Sync issues and status feeds on
+          demand, or receive alerts as they happen.
         </p>
         <a data-appear="" className="line-link" href="/app/connectors">
           Open connector hub <ArrowUpRight size={16} />
@@ -451,7 +388,7 @@ export default function Sections() {
             <a href="/" aria-label="AxiomOps home">
               <Brand />
             </a>
-            <span>Interactive demo · Simulated data</span>
+            <span>Enterprise AI Operations</span>
             <a href="#root">
               Back to top <ArrowUp size={15} />
             </a>

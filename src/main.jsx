@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './base.css'
 import { useMotion } from './motion/useMotion'
 const app = /^\/app(\/|$)/.test(location.pathname)
-const View = app ? lazy(() => import('./workspace/Workspace.jsx')) : lazy(() => import('./Landing.jsx'))
+const View = app ? lazy(() => import('./live/Entry.jsx')) : lazy(() => import('./Landing.jsx'))
 if (app) document.title = 'Operations workspace · AxiomOps'
 function Root() {
   const { reduced, lowPower } = useMotion()

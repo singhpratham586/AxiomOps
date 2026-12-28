@@ -1,12 +1,13 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title AxiomOps - Local demo
-where node >nul 2>&1
-if errorlevel 1 (
-  echo Install Node.js 22.16 or later to run the local AxiomOps demo.
+title AxiomOps
+if not exist .env (
+  echo Configure .env per README.md or open https://axiomops.vercel.app/app/dashboard
   pause
   exit /b 1
 )
-node serve.mjs --open
+if not exist node_modules\postgres call npm ci
+if not exist dist\index.html call npm run build
+node --env-file=.env serve.mjs --open
 if errorlevel 1 pause

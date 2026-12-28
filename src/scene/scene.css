@@ -116,6 +116,10 @@
   display: block;
   fill: currentColor;
 }
+.node-logo svg.lucide {
+  fill: none;
+  height: auto;
+}
 .landing .system-node:is(:hover, :focus-visible, [aria-expanded='true']) {
   border-color: var(--lime);
   box-shadow:
@@ -147,16 +151,10 @@
   width: clamp(7px, 1.2cqw, 11px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #999;
+  background: var(--lime);
   box-shadow: 0 0 0 2.5px #131518;
 }
-.node-state.Connected {
-  background: var(--lime);
-}
-.node-state.Offline {
-  background: #f59875;
-}
-.node-state.Connected:after {
+.node-state:after {
   content: '';
   position: absolute;
   inset: -3px;
@@ -309,17 +307,6 @@
   line-height: 1.55;
   margin: 0 0 15px;
   color: #b8bbc0;
-}
-.system-popover > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--lime);
-}
-.system-popover > div span {
-  margin-left: auto;
-  color: #ccced1;
 }
 .system-popover a {
   border-top: 1px solid #ffffff1f;
