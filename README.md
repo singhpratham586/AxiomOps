@@ -138,7 +138,17 @@ The following opt-in suites create actual disposable accounts and records. Use a
 
 Run `npm run test:sso` with `BASE_URL` to check the live Google sign-in challenge, cookie and provider button without using an account. Set `AXIOM_TEST_WORKSPACE_ONLY=1` when checking a managed-only installation. [Google’s web client guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) recommends the strict-origin-when-cross-origin referrer policy so the button receives the authorized origin.
 
-The Google flow suites use in-memory PostgreSQL and ephemeral signing keys. The browser suite serves the built app on loopback and uses a test identity picker for Gmail and Workspace. It exercises the real API and session cookies, TOTP enrollment, sign-in, backup codes, and logout. For a live provider check, sign in with an authorized identity and confirm that signing out and back in retains the same workspace. Never share real tokens or backup codes in test output.
+The Google flow suites use in-memory PostgreSQL and ephemeral signing keys. The browser suite serves the built app on loopback and uses a test identity picker for Gmail and Workspace. It exercises the real API and session cookies, including setup expiry, an expired Google challenge, retry, TOTP enrollment, sign-in, backup codes, logout and MFA removal.
+
+### Live Google and MFA check
+
+Use a dedicated Google test account under your control. Start with MFA off in **AxiomOps**. Keep Google’s own account protection unchanged. Stop if the account already has an authenticator, is linked to someone else, or contains unexpected workspaces. Never store QR codes, secrets, sign-in tokens or backup codes in screenshots, logs or the repository.
+
+1. On the deployed origin, sign in with Google. Check the connected address under **Account security** and note the private workspace. Verify a reload keeps the session.
+2. Set up AxiomOps MFA, confirm a code from an authenticator and save the eight backup codes securely until cleanup. Sign out.
+3. Choose the same Google identity. Confirm the workspace stays closed until a fresh code is entered. Verify a valid code opens the original workspace.
+4. Sign out and return. Try the previously used code once. Confirm it is rejected and a different factor can be entered without repeating Google consent. Use a backup code, then sign out and confirm that same backup code fails on reuse. Finish using a fresh factor.
+5. Restore the test account’s original state. Only remove MFA enrolled by this test. Use another fresh factor to confirm removal, sign out, and check that Google opens the same workspace without an AxiomOps code. Sign out and reload once more. Confirm that no session remains, then discard the temporary test credentials.
 
 ## Deployment scope
 

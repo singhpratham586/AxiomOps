@@ -106,8 +106,8 @@ function Backup({ codes, username, done }) {
         <Check size={16} /> MFA enabled
       </strong>
       <p>
-        Each code works once if you lose access to your authenticator. Save these codes now. Previous backup
-        codes no longer work.
+        Save these single-use codes now. Previous backup codes no longer work. If you lose your authenticator,
+        keep one unused code to replace this set in Account security before you sign out.
       </p>
       <div className="sec-codes">
         {codes.map((code) => (
@@ -138,12 +138,13 @@ export default function Security({ user, call, changePassword, close, signOut, l
   const [busy, wait] = useState(false)
   const [enrollment, setup] = useState(null)
   const [codes, save] = useState([])
+  const [ssoExpired, setSsoExpired] = useState(false)
   const title = useRef(null)
   const verifying = step === 'mfaConfirm'
   const home = step === 'home'
   const linking = step === 'google'
   const password = user.hasPassword !== false
-  const reauthenticate = !password && user.ssoRecent === false && !verifying
+  const reauthenticate = !password && (ssoExpired || user.ssoRecent === false) && !verifying
   const needsFactor = verifying || user.mfa
   const finished = ['codes', 'disabled'].includes(step)
   useEffect(() => {
@@ -181,8 +182,20 @@ export default function Security({ user, call, changePassword, close, signOut, l
         go('codes')
       }
     } catch (err) {
+      if (verifying && err.status === 409) {
+        go('mfaBegin')
+        report('Authenticator setup expired or changed. Start again and use the new setup key.')
+        return
+      }
+      if (!password && !verifying && err.status === 403) {
+        setSsoExpired(true)
+        return
+      }
       report(err.message || 'Unable to update account security. Try again.')
-      if (form.elements.factor) form.elements.factor.value = ''
+      if (form.elements.factor) {
+        form.elements.factor.value = ''
+        form.elements.factor.focus()
+      }
     } finally {
       wait(false)
     }
@@ -236,7 +249,7 @@ export default function Security({ user, call, changePassword, close, signOut, l
                 <Setting
                   icon={Ticket}
                   title="Backup codes"
-                  note="Generate a new set if you’ve lost your codes or used them all."
+                  note="Replace codes with your authenticator or one unused backup code. If you lose your authenticator, replace the codes before you run out."
                 >
                   <button className="ax-btn" onClick={() => go('mfaRefresh')}>
                     Replace backup codes

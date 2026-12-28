@@ -20,10 +20,12 @@ export function Factor() {
 
 export default function Google({ config, call, announce }) {
   const host = useRef(null)
+  const factorForm = useRef(null)
   const [error, fail] = useState('')
   const [credential, save] = useState('')
   const [busy, wait] = useState(false)
   const [ready, setReady] = useState(false)
+  const [expired, setExpired] = useState(false)
   const back = () => location.reload()
   async function finish(token, factor) {
     wait(true)
@@ -34,11 +36,18 @@ export default function Google({ config, call, announce }) {
       back()
     } catch (e) {
       if (e.status === 428) save(token)
-      else fail(e.message)
+      else {
+        fail(e.message)
+        if (e.status === 401) {
+          save('')
+          setExpired(true)
+        } else factorForm.current?.elements.factor.focus()
+      }
       wait(false)
     }
   }
   useEffect(() => {
+    if (expired) return
     let active = true
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
@@ -73,33 +82,56 @@ export default function Google({ config, call, announce }) {
       active = false
       script.remove()
     }
-  }, [config])
+  }, [config, expired])
+  if (expired)
+    return (
+      <>
+        <p role="alert" className="entry-error">
+          {error}
+        </p>
+        <button className="entry-go" autoFocus onClick={back}>
+          {config.link ? 'Back to workspace' : 'Restart Google sign-in'}
+        </button>
+      </>
+    )
   return (
     <>
       <p>
-        {config.link
-          ? 'Select the Google account you own and want to link. This signs you out on other devices.'
-          : config.workspaceOnly
-            ? 'Use your managed Google Workspace account.'
-            : 'Use a personal Gmail or managed Google Workspace account.'}
+        {credential
+          ? 'Enter your AxiomOps code to finish signing in.'
+          : config.link
+            ? 'Select the Google account you own and want to link. This signs you out on other devices.'
+            : config.workspaceOnly
+              ? 'Use your managed Google Workspace account.'
+              : 'Use a personal Gmail or managed Google Workspace account.'}
       </p>
+      {!config.link && !credential && (
+        <p>
+          Already have a password account? Sign in with your password and link Google in Account security
+          first. Otherwise, your first Google sign-in creates a separate workspace.
+        </p>
+      )}
       {error && (
         <p role="alert" className="entry-error">
           {error}
         </p>
       )}
       {!ready && !error && <p role="status">Connecting to Google…</p>}
-      <p>
-        Google shares your basic profile and verified email for sign-in.{' '}
-        <a href="/privacy.html" target="_blank" rel="noreferrer">
-          Privacy notice
-        </a>
-      </p>
+      {!credential && (
+        <p>
+          Google shares your basic profile and verified email for sign-in.{' '}
+          <a href="/privacy.html" target="_blank" rel="noreferrer">
+            Privacy notice
+          </a>
+        </p>
+      )}
       <div ref={host} hidden={!!credential || busy} />
       {credential ? (
         <form
+          ref={factorForm}
           onSubmit={(e) => {
             e.preventDefault()
+            if (busy) return
             const field = e.currentTarget.elements.factor
             finish(credential, field.value)
             field.value = ''

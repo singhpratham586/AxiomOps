@@ -104,7 +104,33 @@ async function run() {
     await assert.rejects(retry(enrolled.backupCodes[1]), { status: 401 })
     const once = await challenge(managed)
     await assert.rejects(once(enrolled.backupCodes[0]), { status: 400 })
-    assert.equal((await current(sql, await once(enrolled.backupCodes[1]))).id, account.id)
+    const last = await once(enrolled.backupCodes[1])
+    assert.equal((await current(sql, last)).id, account.id)
+
+    stage = 'MFA removal requires recent Google sign-in and an unused factor'
+    const disable = { action: 'mfaDisable', factor: enrolled.backupCodes[2] }
+    const stale = digest('older Google sign-in')
+    await sql`insert into ops.sessions(digest,account,expires,sso_at)
+      values(${stale},${account.id},now()+interval '1 hour',now()-interval '6 minutes')`
+    await assert.rejects(factorAction(sql, await current(sql, stale), stale, disable), { status: 403 })
+    await assert.rejects(
+      factorAction(sql, returning, login, { ...disable, factor: enrolled.backupCodes[0] }),
+      { status: 400 }
+    )
+    assert((await current(sql, login)).mfa)
+    assert.deepEqual(await factorAction(sql, returning, login, disable), { mfa: false })
+    assert(!(await current(sql, login)).mfa)
+    await assert.rejects(current(sql, stale), { status: 401 })
+    await assert.rejects(current(sql, session), { status: 401 })
+    await assert.rejects(current(sql, last), { status: 401 })
+    const [removed] = await sql`select mfa_secret is null and mfa_last is null and
+      cardinality(mfa_codes)=0 as cleared from ops.users where id=${account.id}`
+    assert(removed.cleared)
+
+    stage = 'Google sign-in without a factor after removal'
+    const after = await current(sql, await (await challenge(managed))())
+    assert(after.id === account.id && after.ssoRecent && !after.mfa)
+    assert.equal((await snapshot(sql, after)).workspace.id, team.id)
 
     stage = 'password account linking and preservation of workspace ownership'
     const password = randomBytes(16).toString('hex')
@@ -168,7 +194,7 @@ async function run() {
     assert.equal((await current(sql, await (await challenge(distinct))())).id, linked.id)
     assert(requests > 0)
     console.log(
-      'Offline Google flow passed with a temporary PostgreSQL database and ephemeral issuer keys. Workspace allowlist, personal Gmail, account linking, session revocation, MFA, and replay checks passed.'
+      'Offline Google flow passed with a temporary PostgreSQL database and ephemeral issuer keys. Workspace allowlist, personal Gmail, linking, session revocation, MFA, replay checks, removal and subsequent sign-in verified.'
     )
   } finally {
     await db.close()
