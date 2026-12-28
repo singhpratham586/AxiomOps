@@ -5,6 +5,7 @@ RUN npm ci --no-fund --no-audit
 COPY index.html vite.config.js ./
 COPY public ./public
 COPY src ./src
+COPY live/guides.mjs ./live/guides.mjs
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim

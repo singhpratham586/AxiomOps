@@ -36,7 +36,7 @@ if (!dev) await stat(path.join(dist, 'index.html'))
 server.on('request', async (req, res) => {
   try {
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Referrer-Policy', 'same-origin')
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
     res.setHeader('X-Frame-Options', 'DENY')
     const url = new URL(req.url, 'http://localhost')
     if (url.pathname === '/api/ops') return ops(req, res)

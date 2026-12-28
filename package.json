@@ -14,6 +14,7 @@
     "test": "node --test live/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:public": "node tests/live.mjs",
+    "test:sso": "node tests/sso.mjs",
     "test:security": "node tests/security.mjs",
     "test:identity": "node tests/identity.mjs",
     "test:tenant": "node tests/tenant.mjs"

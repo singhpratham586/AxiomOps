@@ -6,5 +6,7 @@ services:
       AXIOM_KEY: ${AXIOM_KEY:?Set the connector encryption key}
       AXIOM_MODEL_URL: ${AXIOM_MODEL_URL:-}
       AXIOM_MODEL_TOKEN: ${AXIOM_MODEL_TOKEN:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_WORKSPACE_DOMAINS: ${GOOGLE_WORKSPACE_DOMAINS:-}
     ports:
       - "127.0.0.1:4173:4173"

@@ -133,7 +133,9 @@ The following opt-in suites create actual disposable accounts and records. Use a
 | `npm run test:security` | Enrollment, session revocation, TOTP replay, protected recovery, code rotation and removal |
 | `npm run test:identity` | Browser enrollment, sign-in challenge, backup login and persistence |
 
-The Google tests use ephemeral signing keys. To verify production SSO, use a permitted managed account and confirm it opens its own workspace. Then link a different, unused Google identity to a password account and confirm that subsequent Google sign-in retains the original membership. Never share real tokens or backup codes in test output.
+Run `npm run test:sso` with `BASE_URL` to check the live Google sign-in challenge, cookie and provider button without using an account. [Google’s web client guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) recommends the strict-origin-when-cross-origin referrer policy so the button receives the authorized origin.
+
+The Google unit tests use ephemeral signing keys. To verify production SSO, use a permitted managed account and confirm it opens its own workspace. Then link a different, unused Google identity to a password account and confirm that subsequent Google sign-in retains the original membership. Never share real tokens or backup codes in test output.
 
 ## Deployment scope
 
